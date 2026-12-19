@@ -9,6 +9,7 @@ from elrahapi.authentication.authentication_namespace import (
 )
 from elrahapi.authentication.token import (
     AccessToken,
+    FullTempToken,
     RefreshToken,
     TempToken,
     Token,
@@ -24,7 +25,7 @@ from elrahapi.exception.auth_exception import (
 from elrahapi.exception.custom_http_exception import CustomHttpException
 from elrahapi.exception.exceptions_utils import raise_custom_http_exception
 from elrahapi.security.secret import define_algorithm_and_key
-from elrahapi.utility.types import ElrahSession
+from elrahapi.utility.types import ElrahSession, ElrahToken
 from elrahapi.utility.utils import exec_stmt
 from fastapi.security import (
     HTTPAuthorizationCredentials,
@@ -153,8 +154,8 @@ class AuthenticationManager:
         return int(duration)
 
     def create_token(
-        self, data: dict, token_type: TokenType, expires_delta: timedelta = None
-    ) -> AccessToken | RefreshToken | TempToken:
+        self, data: dict, token_type: TokenType, expires_delta: timedelta | None = None
+    ) -> dict:
         to_encode = data.copy()
         if expires_delta:
             expire = datetime.now() + expires_delta
@@ -170,7 +171,11 @@ class AuthenticationManager:
         encode_jwt = jwt.encode(
             to_encode, self.__secret_key, algorithm=self.__algorithm
         )
-        return {token_type.value: encode_jwt, "token_type": "bearer"}
+        token_dict = {token_type.value: encode_jwt, "token_type": "bearer"}
+        if TokenType.FULL_TEMP_TOKEN:
+            token_dict["message"] = data["message"]
+            token_dict["status"] = data["status"]
+        return token_dict
 
     def validate_token(self, token: str):
         try:
@@ -331,23 +336,25 @@ class AuthenticationManager:
         return authorizations
 
     def build_login_token(
-        self, access_token_data: str, refresh_token_data: str
+        self, access_token_data: dict, refresh_token_data: dict
     ) -> Token:
-        access_token_data = self.create_token(
+        access_token = self.create_token(
             data=access_token_data, token_type=TokenType.ACCESS_TOKEN
         )
-        refresh_token_data = self.create_token(
+        refresh_token = self.create_token(
             data=refresh_token_data, token_type=TokenType.REFRESH_TOKEN
         )
-        return {
-            TokenType.ACCESS_TOKEN.value: access_token_data.get(
+        token_data = {
+            TokenType.ACCESS_TOKEN.value: access_token.get(
                 TokenType.ACCESS_TOKEN.value
             ),
-            TokenType.REFRESH_TOKEN.value: refresh_token_data.get(
+            TokenType.REFRESH_TOKEN.value: refresh_token.get(
                 TokenType.REFRESH_TOKEN.value
             ),
             "token_type": "bearer",
         }
+        token=Token.model_validate(token_data)
+        return token
 
     async def authenticate_user(
         self,

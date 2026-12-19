@@ -517,6 +517,8 @@ Ce sous module comporte les classes `OTPAuthManager` et `OTPAuthRouterProvider`
 
       - settings : **ElrahSettings**
 
+      - authentication_models: CrudModels
+
       - security: **OAuth2PasswordBearer | HTTPBearer | None**
 
 - `generate_otp` : une méthode qui genère un code OTP que vous pouvez adapter à vos besoins.
@@ -1521,7 +1523,7 @@ Un module qui definit une classe pour les variables d'environnements et autres c
   - `databse`:str
   - `env` : str
   - `database_username`:str
-  - `database_password`: str
+  - `database_password`: SecretStr
   - `database_connector`: str
   - `database_name`: str
   - `database_async_connector`: str
@@ -1531,7 +1533,10 @@ Un module qui definit une classe pour les variables d'environnements et autres c
   - `access_token_expiration`: int | None
   - `refresh_token_expiration`: int | None
   - `temp_token_expiration`: int | None
-  - `secret_key`: str
+  - `secret_key`: SecretStr
+  - `otp_expire_time`: int | None
+  - `smtp_email`: str | None
+  - `smtp_password`: SecretStr | None
   - `algorithm`: str
   - `seeders_logs`: str
   - `issuer`: str

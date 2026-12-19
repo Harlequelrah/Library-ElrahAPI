@@ -19,7 +19,7 @@ class DatabaseManager:
         self.__environment = settings.environment
         self.__database = settings.database
         self.__database_username = settings.database_username
-        self.__database_password = settings.database_password
+        self.__database_password = settings.database_password.get_secret_value()
         self.__database_connector = settings.database_connector
         self.__database_async_connector = settings.database_async_connector
         self.__database_name = self.setup_database_name(settings.database_name)

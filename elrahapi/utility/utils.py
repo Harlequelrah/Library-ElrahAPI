@@ -1,4 +1,3 @@
-
 from typing import Any, Type
 from datetime import datetime
 from elrahapi.authorization.privilege.schemas import PrivilegeCreateModel
@@ -29,7 +28,7 @@ def map_list_to(
         raise ValueError(f"Error mapping list to SQLAlchemy class: {e}") from e
 
 
-def update_entity(existing_entity, update_entity: Type[BaseModel]):
+def update_entity(existing_entity, update_entity: BaseModel):
     validate_update_entity = update_entity.model_dump(exclude_unset=True)
     for key, value in validate_update_entity.items():
         if value is not None and hasattr(existing_entity, key):
@@ -105,7 +104,9 @@ def get_filters(request: Request):
     return filters
 
 
-def get_entities_all_privilege_data(entities_names: list[str]) -> list[BaseModel]:
+def get_entities_all_privilege_data(
+    entities_names: list[str],
+) -> list[PrivilegeCreateModel]:
     privileges: list[PrivilegeCreateModel] = []
     operations = [op.value.upper() for op in CREATE_ALL_PRIVILEGE_ROUTES_NAME]
     for entity_name in entities_names:
@@ -117,6 +118,7 @@ def get_entities_all_privilege_data(entities_names: list[str]) -> list[BaseModel
             )
             privileges.append(privilege)
     return privileges
+
 
 def update_expected_value_dates(expected_value: dict) -> dict:
         current_date = datetime.now().replace(microsecond=0).isoformat()

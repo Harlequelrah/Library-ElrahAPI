@@ -375,10 +375,13 @@ def clear_app(app_name: str, app_path: str):
 
 
 def run():
-    project_folder = os.getcwd()
-    main_entry = os.path.join(project_folder, "__main__.py")
-    env = set_python_path()
-    subprocess.run([sys.executable, main_entry], env=env)
+    try:
+        project_folder = os.getcwd()
+        main_entry = os.path.join(project_folder, "__main__.py")
+        env = set_python_path()
+        subprocess.run([sys.executable, main_entry], env=env)
+    except:
+        print(Fore.RED + "Make sure to be in the same folder as __main__.py")
 
 
 def get_project_params(args: list, update=False):

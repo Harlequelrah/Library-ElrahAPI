@@ -6,9 +6,8 @@ from elrahapi.exception.auth_exception import (
 )
 from elrahapi.exception.exceptions_utils import raise_custom_http_exception
 from elrahapi.utility.models import AdditionalModelFields
-from sqlalchemy import Boolean, Column, DateTime, Integer, String
+from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, validates
-from sqlalchemy.sql import func
 
 from fastapi import status
 
@@ -41,11 +40,12 @@ class UserModel(AdditionalModelFields):
 
     def build_access_token_data(self, authentication: AuthenticationManager):
         pk_name = authentication.authentication_models.primary_key_name
+        user_roles = getattr(self, "user_roles")
         data = {
             "sub": str(getattr(self, pk_name)),
             "roles": [
                 user_role.role.name
-                for user_role in self.user_roles
+                for user_role in user_roles
                 if user_role.is_active and user_role.role.is_active
             ],
         }
@@ -87,7 +87,8 @@ class UserModel(AdditionalModelFields):
             return self.check_password(password)
 
     def has_role(self, role_name: str):
-        for user_role in self.user_roles:
+        user_roles = getattr(self, "user_roles")
+        for user_role in user_roles:
             role = user_role.role
             if (
                 user_role.is_active
@@ -101,7 +102,8 @@ class UserModel(AdditionalModelFields):
             raise INSUFICIENT_PERMISSIONS_CUSTOM_HTTP_EXCEPTION
 
     def has_permission(self, privilege_name: str):
-        for user_privilege in self.user_privileges:
+        user_privileges = getattr(self, "user_privileges")
+        for user_privilege in user_privileges:
             privilege = user_privilege.privilege
             if (
                 user_privilege.is_active
@@ -115,7 +117,8 @@ class UserModel(AdditionalModelFields):
             return False
 
     def has_privilege(self, privilege_name: str):
-        for user_role in self.user_roles:
+        user_roles = getattr(self, "user_roles")
+        for user_role in user_roles:
             if user_role.is_active and not user_role.is_deleted:
                 for user_privilege in user_role.role.role_privileges:
                     privilege = user_privilege.privilege
