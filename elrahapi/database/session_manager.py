@@ -1,110 +1,138 @@
 import asyncio
+from contextlib import asynccontextmanager
 from typing import Any
 
 from elrahapi.exception.exceptions_utils import raise_custom_http_exception
-from elrahapi.utility.types import ElrahSession
+from elrahapi.utility.types import ElrahSession, elrah_session_maker
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 from fastapi import status
+from abc import ABC
 
 
-class SessionManager:
+class UnitOfSession:
+    def __init__(self, session_manager: SessionManager, session: ElrahSession):
+        self.session_manager = session_manager
+        self.session = session
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        try:
+            if exc_type is None:
+                await self.session_manager.commit_session(self.session)
+            else:
+                await self.session_manager.rollback_session(self.session)
+        finally:
+            await self.session_manager.close_session(self.session)
+        return False
+
+
+class SessionManager(ABC):
 
     def __init__(
         self,
-        is_async_env: bool,
-        session_maker: sessionmaker[Session] | async_sessionmaker[AsyncSession],
     ) -> None:
-        self.__session_maker = session_maker
-        self.__is_async_env = is_async_env
+        self.__session_maker = None
 
-    @property
-    def is_async_env(self):
-        return self.__is_async_env
-
-    @is_async_env.setter
-    def is_async_env(self, is_async_env: bool):
-        self.__is_async_env = is_async_env
-
-    @property
-    def session_maker(self) -> sessionmaker[Session] | async_sessionmaker[AsyncSession]:
-        return self.__session_maker
-
-    @session_maker.setter
-    def session_maker(
-        self, session_maker: sessionmaker[Session] | async_sessionmaker[AsyncSession]
-    ) -> None:
-        self.__session_maker = session_maker
-
-    async def rollback_session(self, session:Session|AsyncSession):
-        if self.is_async_env:
-            await session.rollback()
-        else:
-            session.rollback()
+    async def rollback_session(self, session: ElrahSession):
+        pass
 
     async def close_session(self, session: ElrahSession):
-        if self.is_async_env:
-            await session.close()
-        else:
-            session.close()
+        pass
 
-    async def delete_and_commit(self, session: ElrahSession, object: Any):
-        if self.is_async_env:
-            await session.delete(object)
-            await session.commit()
-        else:
-            session.delete(object)
-            session.commit()
+    async def commit_session(self, session: ElrahSession):
+        pass
 
-    async def commit_and_refresh(self, session: ElrahSession, object: Any):
-        if self.is_async_env:
-            await session.commit()
-            await session.refresh(object)
-        else:
-            session.commit()
-            session.refresh(object)
+    async def refresh_object(
+        self,
+        session: ElrahSession,
+        object: Any,
+    ):
+        pass
 
-    async def get_session(self):
+    async def delete_object(self, session: ElrahSession, object: Any):
+        pass
+
+    async def delete_object_and_commit(self, session: ElrahSession, object: Any):
+        await self.delete_object(session=session, object=object)
+        await self.commit_session(session=session)
+
+    async def commit_and_refresh_object(self, session: ElrahSession, object: Any):
+        await self.commit_session(session=session)
+        await self.refresh_object(session=session, object=object)
+
+    def get_session(self):
         try:
-            session = self.__session_maker()
-            return session
+            if self.__session_maker:
+                session = self.__session_maker()
+                return session
         except Exception as e:
             raise_custom_http_exception(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Error while getting session: {str(e)}",
             )
 
-    def get_session_for_script(self):
-        try:
-            loop = asyncio.get_running_loop()
-            return loop.run_until_complete(self.get_session())
-        except RuntimeError:
-            return asyncio.run(self.get_session())
-
     async def yield_session(self):
-        if self.is_async_env:
-            async for session in self.get_async_db():
-                try:
-                    yield session
-                except GeneratorExit:
-                    pass
-                    # print(f"GeneratorExit caught in yield_session, session will not be closed , session ID: {id(session)}")
-                finally:
-                    await session.close()
-        else:
-            for session in self.get_sync_db():
-                try:
-                    yield session
-                except GeneratorExit:
-                    pass
-                    # print(f"GeneratorExit caught in yield_session, session will not be closed , session ID: {id(session)}")
-                finally:
-                    session.close()
+        pass
 
-    def get_sync_db(self):
+
+class SyncSessionManager(SessionManager):
+    def __init__(self, session_maker: sessionmaker[Session]) -> None:
+        self.__session_maker = session_maker
+
+    @property
+    def session_maker(self) -> sessionmaker[Session]:
+        return self.__session_maker
+
+    @session_maker.setter
+    def session_maker(self, session_maker: sessionmaker[Session]) -> None:
+        self.__session_maker = session_maker
+
+    async def rollback_session(self, session: Session):
+        session.rollback()
+
+    async def close_session(self, session: Session):
+        session.close()
+
+    async def refresh_object(self, session: Session, object: Any):
+        session.refresh(object)
+
+    async def delete_object(self, session: Session, object: Any):
+        session.delete(object)
+
+    @asynccontextmanager
+    async def yield_session(self):
         session = self.__session_maker()
         yield session
 
-    async def get_async_db(self):
+
+class AsyncSessionManager(SessionManager):
+    def __init__(self, session_maker: async_sessionmaker[AsyncSession]) -> None:
+        self.__session_maker = session_maker
+
+    @property
+    def session_maker(self) -> async_sessionmaker[AsyncSession]:
+        return self.__session_maker
+
+    @session_maker.setter
+    def session_maker(self, session_maker: async_sessionmaker[AsyncSession]) -> None:
+        self.__session_maker = session_maker
+
+    async def rollback_session(self, session: AsyncSession):
+        await session.rollback()
+
+    async def close_session(self, session: AsyncSession):
+        await session.close()
+
+    async def refresh_object(self, session: AsyncSession, object: Any):
+        await session.refresh(object)
+
+    async def delete_object(self, session: AsyncSession, object: Any):
+        await session.delete(object)
+
+    @asynccontextmanager
+    async def yield_session(self):
         async with self.__session_maker() as session:
             yield session

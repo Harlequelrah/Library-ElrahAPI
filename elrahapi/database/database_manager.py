@@ -1,6 +1,10 @@
 import asyncio
 
-from elrahapi.database.session_manager import SessionManager
+from elrahapi.database.session_manager import (
+    AsyncSessionManager,
+    SessionManager,
+    SyncSessionManager,
+)
 from elrahapi.elrahsettings.models import ElrahSettings
 from sqlalchemy import MetaData, create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
@@ -145,19 +149,16 @@ class DatabaseManager:
         return engine
 
     def create_session_manager(self) -> SessionManager:
+        session_manager = SessionManager()
         if self.is_async_env:
             sessionLocal = async_sessionmaker(
                 autoflush=False,
                 bind=self.async_engine,
             )
-            session_manager = SessionManager(
-                session_maker=sessionLocal, is_async_env=True
-            )
+            session_manager = AsyncSessionManager(session_maker=sessionLocal)
         else:
             sessionLocal = sessionmaker(autoflush=False, bind=self.engine)
-            session_manager = SessionManager(
-                session_maker=sessionLocal, is_async_env=False
-            )
+            session_manager = SyncSessionManager(session_maker=sessionLocal)
         return session_manager
 
     async def create_async_tables(self, target_metadata: MetaData):
