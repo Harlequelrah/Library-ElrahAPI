@@ -2,8 +2,8 @@ import asyncio
 
 from elrahapi.database.session_manager import SessionManager
 from elrahapi.elrahsettings.models import ElrahSettings
-from sqlalchemy import MetaData, create_engine, text
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy import MetaData, create_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.orm.decl_api import DeclarativeMeta
 
@@ -13,7 +13,6 @@ class DatabaseManager:
     def __init__(
         self,
         settings: ElrahSettings,
-        database_creation_script: str | None = None,
     ):
         self.__settings = settings
         self.__environment = settings.environment
@@ -29,9 +28,6 @@ class DatabaseManager:
             if settings.is_async_env is True and self.__database_async_connector
             else False
         )
-        self.__create_database_if_not_exists_text = None
-        if database_creation_script:
-            self.__create_database_if_not_exists_text = text(database_creation_script)
 
     @property
     def settings(self):
@@ -44,7 +40,6 @@ class DatabaseManager:
     @environment.setter
     def environment(self, environment: str):
         self.__environment = environment
-
 
     def setup_database_name(self, database_name) -> str:
         if self.__environment == "test":
@@ -131,36 +126,6 @@ class DatabaseManager:
             else:
                 return f"{self.database_connector}://{self.database_username}:{self.database_password}@{self.database_server}"
 
-    def create_sync_db(self):
-        engine = create_engine(self.database_url, pool_pre_ping=True)
-        conn = engine.connect()
-        try:
-            conn.execute(self.__create_database_if_not_exists_text)
-        finally:
-            conn.close()
-
-    async def create_async_db(self):
-        engine = create_async_engine(self.database_url, pool_pre_ping=True)
-        async with engine.begin() as conn:
-            await conn.execute(self.__create_database_if_not_exists_text)
-
-    def create_database_if_not_exists(self):
-        try:
-            if (
-                self.__database != "sqlite"
-                and self.__create_database_if_not_exists_text is not None
-            ):
-                if self.is_async_env:
-                    try:
-                        loop = asyncio.get_running_loop()
-                        loop.create_task(self.create_async_db())
-                    except RuntimeError:
-                        asyncio.run(self.create_async_db())
-                else:
-                    self.create_sync_db()
-        except Exception as exc:
-            print(f"Error creating database: {exc}")
-
     @property
     def sqlalchemy_url(self):
         db = f"{self.database_url}/{self.database_name}"
@@ -171,19 +136,19 @@ class DatabaseManager:
 
     @property
     def engine(self):
-        if self.__is_async_env:
-            engine = create_async_engine(self.sqlalchemy_url, pool_pre_ping=True)
-        else:
-            engine = create_engine(self.sqlalchemy_url, pool_pre_ping=True)
+        engine = create_engine(self.sqlalchemy_url, pool_pre_ping=True)
+        return engine
+
+    @property
+    def async_engine(self):
+        engine = create_async_engine(self.sqlalchemy_url, pool_pre_ping=True)
         return engine
 
     def create_session_manager(self) -> SessionManager:
         if self.is_async_env:
-            sessionLocal = sessionmaker(
+            sessionLocal = async_sessionmaker(
                 autoflush=False,
-                bind=self.engine,
-                expire_on_commit=True,
-                class_=AsyncSession,
+                bind=self.async_engine,
             )
             session_manager = SessionManager(
                 session_maker=sessionLocal, is_async_env=True
@@ -196,7 +161,7 @@ class DatabaseManager:
         return session_manager
 
     async def create_async_tables(self, target_metadata: MetaData):
-        async with self.engine.begin() as conn:
+        async with self.async_engine.begin() as conn:
             await conn.run_sync(target_metadata.create_all)
 
     def drop_tables(self, target_metadata: MetaData):

@@ -4,16 +4,18 @@ from typing import Any
 from elrahapi.exception.exceptions_utils import raise_custom_http_exception
 from elrahapi.utility.types import ElrahSession
 from sqlalchemy.orm import Session, sessionmaker
-
+from sqlalchemy.ext.asyncio import async_sessionmaker, AsyncSession
 from fastapi import status
 
 
 class SessionManager:
 
     def __init__(
-        self, is_async_env: bool, session_maker: sessionmaker[ElrahSession]
+        self,
+        is_async_env: bool,
+        session_maker: sessionmaker[Session] | async_sessionmaker[AsyncSession],
     ) -> None:
-        self.__session_maker: sessionmaker[Session] = session_maker
+        self.__session_maker = session_maker
         self.__is_async_env = is_async_env
 
     @property
@@ -25,14 +27,16 @@ class SessionManager:
         self.__is_async_env = is_async_env
 
     @property
-    def session_maker(self) -> sessionmaker[Session]:
+    def session_maker(self) -> sessionmaker[Session] | async_sessionmaker[AsyncSession]:
         return self.__session_maker
 
     @session_maker.setter
-    def session_maker(self, session_maker: sessionmaker[Session]) -> None:
+    def session_maker(
+        self, session_maker: sessionmaker[Session] | async_sessionmaker[AsyncSession]
+    ) -> None:
         self.__session_maker = session_maker
 
-    async def rollback_session(self, session: ElrahSession):
+    async def rollback_session(self, session:Session|AsyncSession):
         if self.is_async_env:
             await session.rollback()
         else:
