@@ -256,7 +256,7 @@ Ce sous module comporte des schémas pydantic réutilisables .
 
   - monthly_total_count: int
 
-- ## **`AdditionalSchemaFields`** , Un schéma utilitaire avec des champs additionels :
+-  **`AdditionalSchemaFields`** , Un schéma utilitaire avec des champs additionels :
   - date_created: **datetime**
 
   - date_updated: **datetime**
@@ -337,28 +337,16 @@ ce sous module définit les classes et fonctions utilisées pour l'authentificat
 
 - `authentication_models` : **CrudModels** , definit les classes et attributs pour l'authentification
 
-- `refresh_token_expiration` : **int** , l'expiration du token de rafraichissement en millsecondes .
+- `access_token_expiration`
 
-- `access_token_expiration` : **int** , l'expiration du token d'accès en millsecondes .
+- `refresh_token_expiration`
 
-- `algorithm` : **str** , l'algorithm utilisé pour le cryptage des tokens
-
-- `secret_key` : **str** , la clé secrète
+- `temp_token_expiration`
 
 - `session_manager` : **SessionManager** , le gestionnaire de session
 
-- `database_username` : **str** , le nom d'utilisateur de base de donnée
+- `auth_handler` : **AuthHandler**
 
-- `database_password` : **str** , le mot de passe lié à `database_username`
-
-- `connector` : **str** , le connecteur de base de donnée
-
-- `server` : **str** , le serveur de base de donnée
-
-- `database_name` : **str** , le nom de la base de donnée
-
-- `settings` : **ElrahSettings**
-  **methodes**
 
 - `__init__` :
   - **paramètres** :
