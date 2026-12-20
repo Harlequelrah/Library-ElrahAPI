@@ -281,7 +281,7 @@ Ce module contient des classes et des fonctions utilisées pour l'authentificati
 
 ### **2.3.1. Sous module `token`**
 
-Ce sous module définit des classes pydantics pour la gestions des tokens :
+Ce sous module définit des classes pydantics et enumerations pour la gestions des tokens :
 
 - AccessToken :
   - access_token : **str**
@@ -299,6 +299,21 @@ Ce sous module définit des classes pydantics pour la gestions des tokens :
   - refresh_token : **str**
 
   - token_type : **str**
+
+- TempToken :
+  - temp_token: str
+  - token_type: str
+
+- FullTempToken(TempToken):
+  - status: str
+  - message: str
+
+- TokenType(Enum):
+  - ACCESS_TOKEN
+  - REFRESH_TOKEN
+  - TEMP_TOKEN
+  - FULL_TEMP_TOKEN
+  - TOKEN
 
 ### **2.3.2 Sous module `authentication_namespace`**
 
@@ -363,21 +378,15 @@ ce sous module définit les classes et fonctions utilisées pour l'authentificat
 
   - **sortie** : **authentication_models.sqlalchemy_model**
 
-- `create_access_token` : créer un token d'acces
+- `create_token` : créer un token
   - **paramètres** :
     - data : **dict**
 
-    - expires_delta : **timedelta**
+    - token_type: TokenType
 
-  - **sortie** : **AccessToken**
+    - expires_delta : **timedelta|None**
 
-- `create_refresh_token` : créer un token de rafraichissement
-  - **paramètres** :
-    - data : **dict**
-
-    - expires_delta : **timedelta**
-
-  - **sortie** : **RefreshToken**
+  - **sortie** : **dict**
 
 - `get_access_token` : retourne le token d'accès de l'utilisateur actuellement authentifié .
   - **sortie** : **str**
@@ -1562,22 +1571,13 @@ Une classe avec des méthodes de classe pour les tests.
 
 Ce module comporte des classes et utilitaire pour la gestion de base données et de sessions.
 
-##### 2.13.1 Sous Module `database_constants`
-
-Ce sous module contient des constantes utilitaires .
-
-- MYSQL_CREATE_DATABASE_IF_NOT_EXISTS : script de creation d'une base de donnée mysql
-
-##### 2.13.2 Sous Module `database_manager`
+##### 2.13.1. Sous Module `database_manager`
 
 La classe principale pour la gestion de la base de données `DatabaseManager`
 
 - `__init__.py` :
   - paramètres :
     - settings: **ElrahSettings**
-    - database_creation_script: **str | None = None**
-
-- `create_database_if_not_exists`:crée la base donnée si elle n'existe pas.
 
 - `create_session_manager` : crée un gestionnaire de session
 
@@ -1589,34 +1589,66 @@ La classe principale pour la gestion de la base de données `DatabaseManager`
 
 - `create_async_db` : crée une base de donnée en environnement asynchrone
 
-##### 2.13.3 Sous Module `session_manager`
+Attributs :
 
-Ce sous module comporte le gestionnaire de session
+- settings : ElrahSettings
+- database_url : str
+- sqlalchemy_url : str (database_url+database_name)
+- engine : Engine
+- AsyncEngine : Engine
 
-- `__init__.py` :
-  - paramètres :
-    - is_async_env : **bool**
-    - session_maker: **sessionmaker**
+##### 2.13.2. Sous Module `session_manager`
 
-- `rollback_session`: rollback une session.
+Ce sous module comporte les gestionnaires de session
+
+###### 2.13.2.1. `UnitOfSession`
+
+une classe pour encapsuler les transactions d'une session.
+
+- méthodes :
+  - **aenter**
+  - **aexit** : (self,exc_type,exc,tb)
+
+- attributs :
+  - session_manager:SessionManager
+  - session : ElrahSession
+
+###### 2.13.2.2. `SessionManager`
+
+une classe abstraite pour gérer les sessions
+
+- méthodes :
+  - `__init__.py`
+
+  - `rollback_session`: rollback une session.
 
 - `close_session` : ferme une session
 
-- `delete_and_commit` : supprime un objet et valide
+- `refresh_object` : rafraichit un objet
 
-- `commit_and_refresh` :valide une modification et refresh un objet
+- `delete_object` : supprime un objet
+
+- `delete_object_and_commit` : supprime un objet et valide
+
+- `commit_and_refresh_object` :valide une modification et rafraichit un objet
 
 - `get_session` : retourne une session
 
-- `get_session_for_script` : retourne une session à utilisation dans un script python
-
 - `yield_session` : génère une session
 
-- `get_sync_db` : génère une session synchrone
+###### 2.13.2.3. `SyncSessionManager`
 
-- `get_async_db` : génère une session asynchrone
+Herite de SessionManager
 
-##### 2.13.4 Sous Module `seed_manager`
+- `__init__.py` : (self, session_maker: sessionmaker[Session])
+
+###### 2.13.2.4. `AsyncSessionManager`
+
+Herite de SessionManager
+
+- `__init__.py` : (self, session_maker: async_sessionmaker[AsyncSession])
+
+##### 2.13.3 Sous Module `seed_manager`
 
 Les classes pour la gestion des seeds
 
@@ -1637,6 +1669,8 @@ Les classes pour la gestion des seeds
 
 - `run_seed` : démarre un seed
 
+- `get_pks_list` : retour la liste de identifiants des seeds dans les logs.
+
 **SeedManager**
 Le gestionnaire de seed
 
@@ -1649,6 +1683,6 @@ Le gestionnaire de seed
 
 - `down`: rollback les seeders .
 
-- `start`: lance un seeder .
+- `run`: démarre un seeder avec une directive d'action.
 
 - `run_seed_manager` : démarre les seeders

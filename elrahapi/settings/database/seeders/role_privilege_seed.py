@@ -57,6 +57,6 @@ role_privilege_seed = Seed(
 )
 
 if __name__ == "__main__":
-    session = session_manager.get_session_for_script()
+    session = session_manager.get_session()
     role_privilege_seed.run_seed(sys.argv, session)
     role_privilege_seed.run_seed(sys.argv, session)

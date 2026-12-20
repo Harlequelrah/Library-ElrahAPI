@@ -38,6 +38,6 @@ privilege_seed = Seed(
     seeders_logs=SEEDERS_LOGS,
 )
 if __name__ == "__main__":
-    session = session_manager.get_session_for_script()
+    session = session_manager.get_session()
     privilege_seed.run_seed(sys.argv, session)
     privilege_seed.run_seed(sys.argv, session)
