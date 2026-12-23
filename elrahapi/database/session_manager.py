@@ -107,6 +107,16 @@ class SyncSessionManager(SessionManager):
         session = self.__session_maker()
         yield session
 
+    # def get_session(self):
+    #     try:
+    #         session = self.__session_maker()
+    #         return session
+    #     except Exception as e:
+    #         raise_custom_http_exception(
+    #             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    #             detail=f"Error while getting session: {str(e)}",
+    #         )
+
 
 class AsyncSessionManager(SessionManager):
     def __init__(self, session_maker: async_sessionmaker[AsyncSession]) -> None:
@@ -136,3 +146,13 @@ class AsyncSessionManager(SessionManager):
     async def yield_session(self):
         async with self.__session_maker() as session:
             yield session
+
+    # def get_session(self):
+    #     try:
+    #         session = self.__session_maker()
+    #         return session
+    #     except Exception as e:
+    #         raise_custom_http_exception(
+    #             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+    #             detail=f"Error while getting session: {str(e)}",
+    #         )

@@ -861,7 +861,7 @@ Ce sous module définit la classe **`ErrorMiddleware`** comme middleware de gest
 
     - websocket_manager : **ConnectionManager**
 
-### **2.5.4. Sous module `crud_middelware`**
+### **2.5.4. Sous module `crud_middleware`**
 
 ce sous module définit les methodes pour sauvegarder les logs .
 
@@ -871,7 +871,7 @@ ce sous module définit les methodes pour sauvegarder les logs .
 
     - **LogModel**
 
-    - **db** : Session
+    - **session_manager** : SessionManager
 
     - **call_next**: Optional
 
@@ -880,6 +880,7 @@ ce sous module définit les methodes pour sauvegarder les logs .
     - **response** : Optional[Response]
 
     - **websocket_manager**: Optional[ConnectionManager]
+    - **authentication**: AuthenticationManager
 
 - **paramètres**: **Response**
 
@@ -887,13 +888,12 @@ ce sous module définit les methodes pour sauvegarder les logs .
   - **paramètres**:
     - **request**: Request
 
-    - **call_next**:callable
-
     - **response** : Response
 
     - **call_next**: Optional
 
-- **paramètres**: [ **response** , **process_time** ]
+
+- **_to_bytes** : conversion to bytes
 
 - **`read_response_body`** : **renvoie une chaine de caractère contenant la partie du detail du body si elle existe du corps de la requête**
   - **paramètres**:

@@ -11,7 +11,7 @@ from fastapi import Request
 
 
 class ErrorHandlingMiddleware:
-    def __init__(self, app, middleware_helper: MiddlewareHelper | None=None):
+    def __init__(self, app, middleware_helper: MiddlewareHelper | None = None):
         self.app = app
         self.middleware_helper = middleware_helper
         self.has_log = (
@@ -55,7 +55,11 @@ class ErrorHandlingMiddleware:
         return JSONResponse(status_code=status_code, content=content)
 
     async def _log_error(self, request, response, error):
-        if self.has_log:
+        if (
+            self.has_log
+            and self.middleware_helper
+            and self.middleware_helper.session_manager
+        ):
             await save_log(
                 authentication=self.middleware_helper.authentication,
                 request=request,
