@@ -2,6 +2,8 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import Any
 
+from sqlalchemy import Select
+
 from elrahapi.exception.exceptions_utils import raise_custom_http_exception
 from elrahapi.utility.types import ElrahSession, elrah_session_maker
 from sqlalchemy.orm import Session, sessionmaker
@@ -43,6 +45,9 @@ class SessionManager(ABC):
         pass
 
     async def commit_session(self, session: ElrahSession):
+        pass
+
+    async def execute_session(self,session:ElrahSession,stmt:Any):
         pass
 
     async def refresh_object(
@@ -107,6 +112,9 @@ class SyncSessionManager(SessionManager):
         session = self.__session_maker()
         yield session
 
+    async def execute_session(self, session: Session, stmt: Any):
+        session.execute(stmt)
+
     # def get_session(self):
     #     try:
     #         session = self.__session_maker()
@@ -146,6 +154,9 @@ class AsyncSessionManager(SessionManager):
     async def yield_session(self):
         async with self.__session_maker() as session:
             yield session
+
+    async def execute_session(self, session: AsyncSession, stmt: Any):
+        await session.execute(stmt)
 
     # def get_session(self):
     #     try:

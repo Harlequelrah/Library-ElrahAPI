@@ -175,7 +175,7 @@ Ce sous module contient des quelques fonctions utiles .
   myvalue= validate_value("True") # retourne True
   ```
 
-- **`map_list_to`** : map une liste d'objet d'une classe pydantic en une liste d'objet d'une classe sqlalchemy .
+- **`map_list_to_sqlalchemy_list`** : map une liste d'objet d'une classe pydantic en une liste d'objet d'une classe sqlalchemy .
   - **paramètres** :
     - obj_list : **list[BaseModel]** , la liste d'objet à mapper
 
@@ -256,14 +256,14 @@ Ce sous module comporte des schémas pydantic réutilisables .
 
   - monthly_total_count: int
 
--  **`AdditionalSchemaFields`** , Un schéma utilitaire avec des champs additionels :
-  - date_created: **datetime**
+- **`AdditionalSchemaFields`** , Un schéma utilitaire avec des champs additionels :
+- date_created: **datetime**
 
-  - date_updated: **datetime**
+- date_updated: **datetime**
 
-  - date_deleted: **datetime | None**
+- date_deleted: **datetime | None**
 
-  - is_deleted: **bool**
+- is_deleted: **bool**
 
 ### **2.2.4. Sous module `models`**
 
@@ -346,7 +346,6 @@ ce sous module définit les classes et fonctions utilisées pour l'authentificat
 - `session_manager` : **SessionManager** , le gestionnaire de session
 
 - `auth_handler` : **AuthHandler**
-
 
 - `__init__` :
   - **paramètres** :
@@ -892,8 +891,7 @@ ce sous module définit les methodes pour sauvegarder les logs .
 
     - **call_next**: Optional
 
-
-- **_to_bytes** : conversion to bytes
+- **\_to_bytes** : conversion to bytes
 
 - **`read_response_body`** : **renvoie une chaine de caractère contenant la partie du detail du body si elle existe du corps de la requête**
   - **paramètres**:

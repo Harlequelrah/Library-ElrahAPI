@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Type
+from typing import Any
 
 from elrahapi.crud.bulk_models import BulkDeleteModel
 from elrahapi.crud.crud_models import CrudModels
@@ -8,7 +8,12 @@ from elrahapi.exception.custom_http_exception import CustomHttpException
 from elrahapi.exception.exceptions_utils import raise_custom_http_exception
 from elrahapi.utility.schemas import CountModel
 from elrahapi.utility.types import ElrahSession
-from elrahapi.utility.utils import apply_filters, exec_stmt, map_list_to, update_entity
+from elrahapi.utility.utils import (
+    apply_filters,
+    exec_stmt,
+    map_list_to_sqlalchemy_list,
+    update_entity,
+)
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
 
@@ -32,25 +37,25 @@ class CrudForgery:
         self, session: ElrahSession, create_obj_list: list[BaseModel]
     ):
         try:
-            create_list = map_list_to(
+            if self.CreatePydanticModel is None:
+                raise ValueError(
+                    f"{self.entity_name} has not create pydantic model set"
+                )
+            create_list = map_list_to_sqlalchemy_list(
                 obj_list=create_obj_list,
                 obj_sqlalchemy_class=self.SQLAlchemyModel,
                 obj_pydantic_class=self.CreatePydanticModel,
             )
             if len(create_list) != len(create_obj_list):
-                detail = f"Invalid {self.entity_name}s  object for bulk creation"
-                raise_custom_http_exception(
-                    status_code=status.HTTP_400_BAD_REQUEST, detail=detail
+                raise ValueError(
+                    f"Invalid {self.entity_name}s  object for bulk creation"
                 )
             session.add_all(create_list)
-            if self.session_manager.is_async_env:
-                await session.commit()
-                for create_obj in create_list:
-                    await session.refresh(create_obj)
-            else:
-                session.commit()
-                for create_obj in create_list:
-                    session.refresh(create_obj)
+            await self.session_manager.commit_session(session)
+            for create_obj in create_list:
+                await self.session_manager.refresh_object(
+                    session=session, object=create_obj
+                )
             return create_list
         except Exception as e:
             await self.session_manager.rollback_session(session=session)
@@ -59,17 +64,16 @@ class CrudForgery:
                 status_code=status.HTTP_400_BAD_REQUEST, detail=detail
             )
 
-    async def create(self, session: ElrahSession, create_obj: Type[BaseModel]):
-        if not isinstance(create_obj, self.CreatePydanticModel):
-            detail = f"Invalid {self.entity_name} object for creation"
-            raise_custom_http_exception(
-                status_code=status.HTTP_400_BAD_REQUEST, detail=detail
-            )
+    async def create(self, session: ElrahSession, create_obj: type[BaseModel]):
         try:
+            if not self.CreatePydanticModel:
+                raise ValueError(f"Set pydantic create model for {self.entity_name}")
+            if not isinstance(create_obj, self.CreatePydanticModel):
+                raise ValueError(f"Invalid {self.entity_name} object for creation")
             dict_obj = create_obj.model_dump()
             new_obj = self.SQLAlchemyModel(**dict_obj)
             session.add(new_obj)
-            await self.session_manager.commit_and_refresh(
+            await self.session_manager.commit_and_refresh_object(
                 session=session,
                 object=new_obj,
             )
@@ -88,62 +92,66 @@ class CrudForgery:
     ) -> int:
 
         stmt = select(func.count()).select_from(self.SQLAlchemyModel).where(*conditions)
-        return await exec_stmt(
+        result: int = await exec_stmt(
             session=session,
             stmt=stmt,
             with_scalar=True,
         )
+        return result
 
     async def get_daily_total_count(
         self, session: ElrahSession, conditions: list
     ) -> int:
         filtres: list = [c for c in conditions]
-        filtres.append(
-            func.date(self.SQLAlchemyModel.date_created) == func.current_date()
-        )
+
+        filtres.append(func.date(date_created) == func.current_date())
         stmt = select(func.count()).select_from(self.SQLAlchemyModel).where(*filtres)
-        return await exec_stmt(
+        result: int = await exec_stmt(
             session=session,
             stmt=stmt,
             with_scalar=True,
         )
+        return result
 
     async def get_seven_previous_day_total_count(
         self, session: ElrahSession, conditions: list
     ) -> int:
         filtres: list = [c for c in conditions]
-        filtres.append(
-            (func.date(self.SQLAlchemyModel.date_created) >= func.current_date() - 7)
-        )
+        date_created = getattr(self.SQLAlchemyModel, "date_created")
+        filtres.append((func.date(date_created) >= func.current_date() - 7))
         stmt = select(func.count()).select_from(self.SQLAlchemyModel).where(*filtres)
-        return await exec_stmt(
+        result: int = await exec_stmt(
             session=session,
             stmt=stmt,
             with_scalar=True,
         )
+        return result
 
     async def get_monthly_total_count(
         self, session: ElrahSession, conditions: list
     ) -> int:
         filtres: list = [c for c in conditions]
+        date_created = getattr(self.SQLAlchemyModel, "date_created")
         filtres.append(
-            func.extract("month", func.date(self.SQLAlchemyModel.date_created))
+            func.extract("month", func.date(date_created))
             == func.extract("month", func.current_date()),
         )
         stmt = select(func.count()).select_from(self.SQLAlchemyModel).where(*filtres)
-        return await exec_stmt(
+        result = await exec_stmt(
             session=session,
             stmt=stmt,
             with_scalar=True,
         )
+        return result
 
     async def count(
         self, session: ElrahSession, with_deleted: bool | None = None
     ) -> CountModel:
         try:
             base_conditions = []
+            is_deleted = getattr(self.SQLAlchemyModel, "is_deleted")
             if not with_deleted:
-                base_conditions.append(self.SQLAlchemyModel.is_deleted == False)
+                base_conditions.append(is_deleted == False)
             total_count = await self.get_total_count(
                 session=session, conditions=base_conditions
             )
@@ -173,10 +181,10 @@ class CrudForgery:
 
     async def read_all(
         self,
+        filters: dict[str, Any],
         session: ElrahSession,
         skip: int = 0,
-        limit: int = None,
-        filters=dict[str, Any],
+        limit: int | None = None,
     ):
         try:
             stmt = select(self.SQLAlchemyModel)
@@ -189,7 +197,8 @@ class CrudForgery:
                 session=session,
                 with_scalars=True,
             )
-            return results.all()
+            if results:
+                return results.all()
         except Exception as e:
             await self.session_manager.rollback_session(session=session)
             detail = f"Error occurred while reading all {self.entity_name}s , details : {str(e)}"
@@ -203,13 +212,15 @@ class CrudForgery:
         try:
             pk_attr = self.crud_models.get_pk()
             conditions = [pk_attr == pk]
+            is_deleted = getattr(self.SQLAlchemyModel, "is_deleted")
             if not with_deleted:
-                conditions.append(self.SQLAlchemyModel.is_deleted == False)
+                conditions.append(is_deleted == False)
             stmt = select(self.SQLAlchemyModel).where(*conditions)
             result = await exec_stmt(
                 session=session,
                 stmt=stmt,
             )
+            read_obj = None
             read_obj = result.scalar_one_or_none()
             if read_obj is None:
                 detail = (
@@ -233,14 +244,18 @@ class CrudForgery:
         self,
         session: ElrahSession,
         pk: Any,
-        update_obj: Type[BaseModel],
+        update_obj: BaseModel,
         is_full_update: bool,
     ):
         valide_update = (
-            isinstance(update_obj, self.UpdatePydanticModel) and is_full_update
+            self.UpdatePydanticModel
+            and isinstance(update_obj, self.UpdatePydanticModel)
+            and is_full_update
         )
         valide_patch = (
-            isinstance(update_obj, self.PatchPydanticModel) and not is_full_update
+            self.PatchPydanticModel
+            and isinstance(update_obj, self.PatchPydanticModel)
+            and not is_full_update
         )
         if not valide_update and not valide_patch:
             detail = f"Invalid {self.entity_name}  object for update"
@@ -252,7 +267,7 @@ class CrudForgery:
             existing_obj = update_entity(
                 existing_entity=existing_obj, update_entity=update_obj
             )
-            await self.session_manager.commit_and_refresh(
+            await self.session_manager.commit_and_refresh_object(
                 session=session,
                 object=existing_obj,
             )
@@ -271,13 +286,10 @@ class CrudForgery:
         try:
             pk_attr = self.crud_models.get_pk()
             delete_list = pk_list.delete_list
-            stmt = delete(self.SQLAlchemyModel).where(pk_attr.in_(delete_list))
-            if self.session_manager.is_async_env:
-                await session.execute(stmt)
-                await session.commit()
-            else:
-                session.execute(stmt)
-                session.commit()
+            if delete_list and pk_attr:
+                stmt = delete(self.SQLAlchemyModel).where(pk_attr.in_(delete_list))
+                await self.session_manager.execute_session(session=session, stmt=stmt)
+                await self.session_manager.commit_session(session)
         except Exception as e:
             await self.session_manager.rollback_session(session=session)
             detail = f"Error occurred while bulk deleting {self.entity_name}s , details : {str(e)}"
@@ -286,7 +298,7 @@ class CrudForgery:
     async def delete(self, session: ElrahSession, pk: Any):
         try:
             existing_obj = await self.read_one(pk=pk, session=session)
-            await self.session_manager.delete_and_commit(
+            await self.session_manager.delete_object_and_commit(
                 session=session,
                 object=existing_obj,
             )
@@ -301,9 +313,9 @@ class CrudForgery:
     async def soft_delete(self, session: ElrahSession, pk: Any):
         try:
             existing_obj = await self.read_one(pk=pk, session=session)
-            existing_obj.is_deleted = True
-            existing_obj.date_deleted = datetime.now()
-            await self.session_manager.commit_and_refresh(
+            setattr(existing_obj, "is_deleted", True)
+            setattr(existing_obj, "date_deleted", datetime.now())
+            await self.session_manager.commit_and_refresh_object(
                 session=session,
                 object=existing_obj,
             )
@@ -319,17 +331,14 @@ class CrudForgery:
         try:
             pk_attr = self.crud_models.get_pk()
             delete_list = pk_list.delete_list
-            stmt = (
-                update(self.SQLAlchemyModel)
-                .where(pk_attr.in_(delete_list))
-                .values(is_deleted=True, date_deleted=datetime.now())
-            )
-            if self.session_manager.is_async_env:
-                await session.execute(stmt)
-                await session.commit()
-            else:
-                session.execute(stmt)
-                session.commit()
+            if pk_attr and delete_list:
+                stmt = (
+                    update(self.SQLAlchemyModel)
+                    .where(pk_attr.in_(delete_list))
+                    .values(is_deleted=True, date_deleted=datetime.now())
+                )
+                await self.session_manager.execute_session(session=session, stmt=stmt)
+                await self.session_manager.commit_session(session=session)
         except Exception as e:
             await self.session_manager.rollback_session(session=session)
             detail = f"Error occurred while bulk soft deleting {self.entity_name}s , details : {str(e)}"
