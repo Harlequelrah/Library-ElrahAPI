@@ -27,7 +27,7 @@ class RouteConfig:
         is_protected: bool = False,
         roles: list[str] | None = None,
         privileges: list[str] | None = None,
-        dependencies: list[Callable[..., Any] | None] = None,
+        dependencies: list|None = None,
         read_with_relations: bool | None = None,
         response_model: Any = None,
     ):
@@ -39,14 +39,14 @@ class RouteConfig:
         self.description = description
         self.response_model = response_model
         self.dependencies = dependencies if dependencies else []
-        self.read_with_relations = read_with_relations
+        self.__read_with_relations = read_with_relations
         self.roles = [role.strip().upper() for role in roles if roles] if roles else []
         self.privileges = (
             [auth.strip().upper() for auth in privileges] if privileges else []
         )
 
     @property
-    def read_with_relations(self) -> bool:
+    def read_with_relations(self) -> bool|None:
         return self.__read_with_relations
 
     @read_with_relations.setter
@@ -126,7 +126,7 @@ class RouteConfig:
 
     def get_authorizations(
         self, authentication: AuthenticationManager
-    ) -> list[callable]:
+    ) -> list:
         return authentication.check_authorizations(
             roles_name=self.roles, privileges_name=self.privileges
         )

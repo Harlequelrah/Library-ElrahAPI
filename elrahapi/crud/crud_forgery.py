@@ -183,7 +183,7 @@ class CrudForgery:
         self,
         filters: dict[str, Any],
         session: ElrahSession,
-        skip: int = 0,
+        skip: int |None = 0,
         limit: int | None = None,
     ):
         try:

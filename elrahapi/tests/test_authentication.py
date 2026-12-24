@@ -11,7 +11,7 @@ class TestAuthentication(ElrahTest):
 
     @classmethod
     def setup_class(cls):
-        database_manager.create_database_if_not_exists()
+        pass
 
     @classmethod
     def teardown_class(cls):
@@ -19,7 +19,6 @@ class TestAuthentication(ElrahTest):
 
     def setup_method(self, method):
         try:
-
             database_manager.create_tables(target_metadata=Base.metadata)
         except Exception as e:
             print(f"Error during table creation: {e}")

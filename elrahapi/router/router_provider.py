@@ -1,5 +1,5 @@
 from copy import deepcopy
-from typing import Any
+from typing import Annotated, Any
 
 from elrahapi.authentication.authentication_manager import AuthenticationManager
 from elrahapi.crud.bulk_models import BulkDeleteModel
@@ -19,6 +19,7 @@ from elrahapi.router.router_namespace import (
     TypeRelation,
     TypeRoute,
 )
+from enum import Enum
 from elrahapi.utility.schemas import CountModel
 from elrahapi.utility.types import ElrahSession
 from elrahapi.utility.utils import get_filters
@@ -31,7 +32,7 @@ class CustomRouterProvider:
     def __init__(
         self,
         prefix: str,
-        tags: list[str],
+        tags: list[str|Enum],
         crud: CrudForgery,
         roles: list[str] | None = None,
         privileges: list[str] | None = None,
@@ -40,12 +41,11 @@ class CustomRouterProvider:
         relations: list[BaseRelationship] | None = None,
     ):
         self.relations = relations or []
-        self.authentication: AuthenticationManager = (
-            authentication if authentication else None
-        )
-        self.get_access_token: callable | None = (
-            authentication.get_access_token if authentication else None
-        )
+        self.authentication: AuthenticationManager|None = authentication
+        self.get_access_token = None
+        if self.authentication:
+            self.get_access_token:Annotated = Annotated[str,self.authentication.auth_handler.get_access_token]
+
         self.read_with_relations = read_with_relations
         self.ReadPydanticModel = crud.ReadPydanticModel
         self.FullReadPydanticModel = crud.FullReadPydanticModel
@@ -177,6 +177,7 @@ class CustomRouterProvider:
         for config in formatted_data:
             if config.route_name == DefaultRoutesName.COUNT:
 
+
                 @self.router.get(
                     path=config.route_path,
                     summary=config.summary,
@@ -210,7 +211,7 @@ class CustomRouterProvider:
                 )
                 async def read_one(
                     pk: Any,
-                    with_deleted: bool | None = None,
+                    with_deleted: bool  = False,
                     session: ElrahSession = Depends(
                         self.crud.session_manager.yield_session
                     ),
@@ -232,16 +233,14 @@ class CustomRouterProvider:
                 )
                 async def read_all(
                     request: Request,
-                    skip: int = None,
-                    limit: int = None,
-                    with_deleted: bool | None = None,
+                    skip: int|None = None,
+                    limit: int|None = None,
+                    with_deleted: bool  = False,
                     session: ElrahSession = Depends(
                         self.crud.session_manager.yield_session
                     ),
                 ):
                     filters = get_filters(request=request)
-                    if not with_deleted:
-                        filters["is_deleted"] = False
                     return await self.crud.read_all(
                         skip=skip,
                         limit=limit,

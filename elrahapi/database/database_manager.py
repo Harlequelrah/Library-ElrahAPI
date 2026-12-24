@@ -177,7 +177,7 @@ class DatabaseManager:
                 table.tometadata(target_metadata)
         return target_metadata
 
-    def create_tables(self, target_metadata: MetaData):
+    async def create_tables(self, target_metadata: MetaData):
         if self.is_async_env:
             try:
                 loop = asyncio.get_running_loop()
@@ -186,9 +186,13 @@ class DatabaseManager:
                 asyncio.run(self.create_async_tables(target_metadata))
             except Exception:
                 pass
+            finally:
+                await self.async_engine.dispose()
         else:
             try:
                 target_metadata.create_all(bind=self.engine)
             except Exception as e:
                 print(f"{str(e)}")
                 pass
+            finally:
+                self.engine.dispose()
