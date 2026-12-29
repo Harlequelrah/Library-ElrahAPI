@@ -6,6 +6,7 @@ from elrahapi.authentication.authentication_router_provider import (
     AuthenticationRouterProvider,
 )
 from elrahapi.authentication.token import FullTempToken, TempToken, TokenType
+from elrahapi.crud.crud_models import CrudModels
 from elrahapi.database.session_manager import SessionManager
 from elrahapi.elrahsettings.models import ElrahSettings
 from elrahapi.exception.exceptions_utils import raise_custom_http_exception
@@ -28,23 +29,33 @@ class OTPAuthManager(AuthenticationManager):
     def __init__(
         self,
         session_manager: SessionManager,
+        authentication_models: CrudModels,
         redis: Redis,
-        settings :ElrahSettings,
+        settings: ElrahSettings,
         security: OAuth2PasswordBearer | HTTPBearer | None = None,
     ):
         super().__init__(
+            settings=settings,
             session_manager=session_manager,
-            secret_key=settings.secret_key,
-            algorithm=settings.algorithm,
-            refresh_token_expiration=settings.refresh_token_expiration,
-            access_token_expiration=settings.access_token_expiration,
-            temp_token_expiration=settings.temp_token_expiration,
+            authentication_models=authentication_models,
             security=security,
         )
         self.redis = redis
-        self.otp_expire_time=settings.otp_expire_time
-        self.smtp_email=settings.smtp_email
-        self.smtp_password=settings.smtp_password
+
+        if not self.settings.smtp_email:
+            raise ValueError("Add value to smtp email in your .env !")
+        else:
+            self.smtp_email = self.settings.smtp_email
+
+        if not self.settings.smtp_password:
+            raise ValueError("Add value to smtp password in your .env !")
+        else:
+            self.smtp_password = self.settings.smtp_password.get_secret_value()
+
+        if not self.settings.otp_expire_time:
+            raise ValueError("Add value to otp expire time in your .env !")
+        else:
+            self.otp_expire_time = self.settings.otp_expire_time
 
     def generate_otp(self) -> str:
         otp = str(random.randint(100000, 999999))
@@ -78,17 +89,26 @@ class OTPAuthManager(AuthenticationManager):
 class OTPAuthRouterProvider(AuthenticationRouterProvider):
     def __init__(
         self,
-        authentication: OTPAuthManager,
+        otp_authentication: OTPAuthManager,
         read_with_relations: bool | None = False,
         roles: list[str] | None = None,
         privileges: list[str] | None = None,
     ):
+        self.__otp_authentication = otp_authentication
         super().__init__(
-            authentication=authentication,
+            authentication=otp_authentication,
             read_with_relations=read_with_relations,
             roles=roles,
             privileges=privileges,
         )
+
+    @property
+    def otp_authentication(self):
+        return self.__otp_authentication
+
+    @otp_authentication.setter
+    def otp_authentication(self, otp_authentication):
+        self.__otp_authentication = otp_authentication
 
     def get_auth_router(
         self,
@@ -100,16 +120,22 @@ class OTPAuthRouterProvider(AuthenticationRouterProvider):
         authentication_router = super().get_auth_router(
             init_data=init_data,
             authorizations=authorizations,
-            exclude_routes_name=exclude_routes_name + [DefaultRoutesName.LOGIN],
+            exclude_routes_name=(
+                exclude_routes_name + [DefaultRoutesName.LOGIN]
+                if exclude_routes_name
+                else [DefaultRoutesName.LOGIN]
+            ),
             response_model_configs=response_model_configs,
         )
 
         @authentication_router.post("/login", response_model=FullTempToken)
         async def login(
             usermodel: UserLoginRequestModel,
-            session: ElrahSession = Depends(self.authentication.session_manager.yield_session),
+            session: ElrahSession = Depends(
+                self.authentication.session_manager.yield_session
+            ),
         ):
-            otp = self.authentication.generate_otp()
+            otp = self.otp_authentication.generate_otp()
             login_sub = usermodel.sub
             user = await self.authentication.authenticate_user(
                 session=session, password=usermodel.password, sub=login_sub
@@ -118,18 +144,17 @@ class OTPAuthRouterProvider(AuthenticationRouterProvider):
                 user, self.authentication.authentication_models.primary_key_name
             )
             key = f"otp:{sub}"
-            self.authentication.redis.set(key, otp, ex=self.authentication.opt_expire_time)
-            self.authentication.send_otp_mail(
-                otp=otp,
-                user_email=user.email)
-            temp_token_data = {"sub": str(sub), "email": user.email}
-            temp_token: TempToken = self.authentication.create_token(
-                data=temp_token_data, token_type=TokenType.TEMP_TOKEN
+            self.otp_authentication.redis.set(
+                key, otp, ex=self.otp_authentication.otp_expire_time
             )
-            full_temp_token = FullTempToken(
-                temp_token=temp_token["temp_token"],
-                token_type=temp_token["token_type"],
-                message="OTP envoyé par email",
-                status="pending_2fa",
+            self.otp_authentication.send_otp_mail(otp=otp, user_email=user.email)
+            full_temp_token_data = {
+                "sub": str(sub),
+                "email": user.email,
+                "message": "OTP envoyé par email",
+                "status": "pending_2fa",
+            }
+            full_temp_token = self.otp_authentication.create_token(
+                data=full_temp_token_data, token_type=TokenType.FULL_TEMP_TOKEN
             )
             return full_temp_token

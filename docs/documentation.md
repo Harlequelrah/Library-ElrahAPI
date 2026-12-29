@@ -175,7 +175,7 @@ Ce sous module contient des quelques fonctions utiles .
   myvalue= validate_value("True") # retourne True
   ```
 
-- **`map_list_to`** : map une liste d'objet d'une classe pydantic en une liste d'objet d'une classe sqlalchemy .
+- **`map_list_to_sqlalchemy_list`** : map une liste d'objet d'une classe pydantic en une liste d'objet d'une classe sqlalchemy .
   - **paramètres** :
     - obj_list : **list[BaseModel]** , la liste d'objet à mapper
 
@@ -256,14 +256,14 @@ Ce sous module comporte des schémas pydantic réutilisables .
 
   - monthly_total_count: int
 
-- ## **`AdditionalSchemaFields`** , Un schéma utilitaire avec des champs additionels :
-  - date_created: **datetime**
+- **`AdditionalSchemaFields`** , Un schéma utilitaire avec des champs additionels :
+- date_created: **datetime**
 
-  - date_updated: **datetime**
+- date_updated: **datetime**
 
-  - date_deleted: **datetime | None**
+- date_deleted: **datetime | None**
 
-  - is_deleted: **bool**
+- is_deleted: **bool**
 
 ### **2.2.4. Sous module `models`**
 
@@ -281,7 +281,7 @@ Ce module contient des classes et des fonctions utilisées pour l'authentificati
 
 ### **2.3.1. Sous module `token`**
 
-Ce sous module définit des classes pydantics pour la gestions des tokens :
+Ce sous module définit des classes pydantics et enumerations pour la gestions des tokens :
 
 - AccessToken :
   - access_token : **str**
@@ -299,6 +299,21 @@ Ce sous module définit des classes pydantics pour la gestions des tokens :
   - refresh_token : **str**
 
   - token_type : **str**
+
+- TempToken :
+  - temp_token: str
+  - token_type: str
+
+- FullTempToken(TempToken):
+  - status: str
+  - message: str
+
+- TokenType(Enum):
+  - ACCESS_TOKEN
+  - REFRESH_TOKEN
+  - TEMP_TOKEN
+  - FULL_TEMP_TOKEN
+  - TOKEN
 
 ### **2.3.2 Sous module `authentication_namespace`**
 
@@ -322,28 +337,15 @@ ce sous module définit les classes et fonctions utilisées pour l'authentificat
 
 - `authentication_models` : **CrudModels** , definit les classes et attributs pour l'authentification
 
-- `refresh_token_expiration` : **int** , l'expiration du token de rafraichissement en millsecondes .
+- `access_token_expiration`
 
-- `access_token_expiration` : **int** , l'expiration du token d'accès en millsecondes .
+- `refresh_token_expiration`
 
-- `algorithm` : **str** , l'algorithm utilisé pour le cryptage des tokens
-
-- `secret_key` : **str** , la clé secrète
+- `temp_token_expiration`
 
 - `session_manager` : **SessionManager** , le gestionnaire de session
 
-- `database_username` : **str** , le nom d'utilisateur de base de donnée
-
-- `database_password` : **str** , le mot de passe lié à `database_username`
-
-- `connector` : **str** , le connecteur de base de donnée
-
-- `server` : **str** , le serveur de base de donnée
-
-- `database_name` : **str** , le nom de la base de donnée
-
-- `settings` : **ElrahSettings**
-  **methodes**
+- `auth_handler` : **AuthHandler**
 
 - `__init__` :
   - **paramètres** :
@@ -363,21 +365,15 @@ ce sous module définit les classes et fonctions utilisées pour l'authentificat
 
   - **sortie** : **authentication_models.sqlalchemy_model**
 
-- `create_access_token` : créer un token d'acces
+- `create_token` : créer un token
   - **paramètres** :
     - data : **dict**
 
-    - expires_delta : **timedelta**
+    - token_type: TokenType
 
-  - **sortie** : **AccessToken**
+    - expires_delta : **timedelta|None**
 
-- `create_refresh_token` : créer un token de rafraichissement
-  - **paramètres** :
-    - data : **dict**
-
-    - expires_delta : **timedelta**
-
-  - **sortie** : **RefreshToken**
+  - **sortie** : **dict**
 
 - `get_access_token` : retourne le token d'accès de l'utilisateur actuellement authentifié .
   - **sortie** : **str**
@@ -516,6 +512,8 @@ Ce sous module comporte les classes `OTPAuthManager` et `OTPAuthRouterProvider`
       - session_manager : **SessionManager**
 
       - settings : **ElrahSettings**
+
+      - authentication_models: CrudModels
 
       - security: **OAuth2PasswordBearer | HTTPBearer | None**
 
@@ -862,7 +860,7 @@ Ce sous module définit la classe **`ErrorMiddleware`** comme middleware de gest
 
     - websocket_manager : **ConnectionManager**
 
-### **2.5.4. Sous module `crud_middelware`**
+### **2.5.4. Sous module `crud_middleware`**
 
 ce sous module définit les methodes pour sauvegarder les logs .
 
@@ -872,7 +870,7 @@ ce sous module définit les methodes pour sauvegarder les logs .
 
     - **LogModel**
 
-    - **db** : Session
+    - **session_manager** : SessionManager
 
     - **call_next**: Optional
 
@@ -881,6 +879,7 @@ ce sous module définit les methodes pour sauvegarder les logs .
     - **response** : Optional[Response]
 
     - **websocket_manager**: Optional[ConnectionManager]
+    - **authentication**: AuthenticationManager
 
 - **paramètres**: **Response**
 
@@ -888,13 +887,11 @@ ce sous module définit les methodes pour sauvegarder les logs .
   - **paramètres**:
     - **request**: Request
 
-    - **call_next**:callable
-
     - **response** : Response
 
     - **call_next**: Optional
 
-- **paramètres**: [ **response** , **process_time** ]
+- **\_to_bytes** : conversion to bytes
 
 - **`read_response_body`** : **renvoie une chaine de caractère contenant la partie du detail du body si elle existe du corps de la requête**
   - **paramètres**:
@@ -1521,7 +1518,7 @@ Un module qui definit une classe pour les variables d'environnements et autres c
   - `databse`:str
   - `env` : str
   - `database_username`:str
-  - `database_password`: str
+  - `database_password`: SecretStr
   - `database_connector`: str
   - `database_name`: str
   - `database_async_connector`: str
@@ -1531,7 +1528,10 @@ Un module qui definit une classe pour les variables d'environnements et autres c
   - `access_token_expiration`: int | None
   - `refresh_token_expiration`: int | None
   - `temp_token_expiration`: int | None
-  - `secret_key`: str
+  - `secret_key`: SecretStr
+  - `otp_expire_time`: int | None
+  - `smtp_email`: str | None
+  - `smtp_password`: SecretStr | None
   - `algorithm`: str
   - `seeders_logs`: str
   - `issuer`: str
@@ -1557,22 +1557,13 @@ Une classe avec des méthodes de classe pour les tests.
 
 Ce module comporte des classes et utilitaire pour la gestion de base données et de sessions.
 
-##### 2.13.1 Sous Module `database_constants`
-
-Ce sous module contient des constantes utilitaires .
-
-- MYSQL_CREATE_DATABASE_IF_NOT_EXISTS : script de creation d'une base de donnée mysql
-
-##### 2.13.2 Sous Module `database_manager`
+##### 2.13.1. Sous Module `database_manager`
 
 La classe principale pour la gestion de la base de données `DatabaseManager`
 
 - `__init__.py` :
   - paramètres :
     - settings: **ElrahSettings**
-    - database_creation_script: **str | None = None**
-
-- `create_database_if_not_exists`:crée la base donnée si elle n'existe pas.
 
 - `create_session_manager` : crée un gestionnaire de session
 
@@ -1584,34 +1575,66 @@ La classe principale pour la gestion de la base de données `DatabaseManager`
 
 - `create_async_db` : crée une base de donnée en environnement asynchrone
 
-##### 2.13.3 Sous Module `session_manager`
+Attributs :
 
-Ce sous module comporte le gestionnaire de session
+- settings : ElrahSettings
+- database_url : str
+- sqlalchemy_url : str (database_url+database_name)
+- engine : Engine
+- AsyncEngine : Engine
 
-- `__init__.py` :
-  - paramètres :
-    - is_async_env : **bool**
-    - session_maker: **sessionmaker**
+##### 2.13.2. Sous Module `session_manager`
 
-- `rollback_session`: rollback une session.
+Ce sous module comporte les gestionnaires de session
+
+###### 2.13.2.1. `UnitOfSession`
+
+une classe pour encapsuler les transactions d'une session.
+
+- méthodes :
+  - **aenter**
+  - **aexit** : (self,exc_type,exc,tb)
+
+- attributs :
+  - session_manager:SessionManager
+  - session : ElrahSession
+
+###### 2.13.2.2. `SessionManager`
+
+une classe abstraite pour gérer les sessions
+
+- méthodes :
+  - `__init__.py`
+
+  - `rollback_session`: rollback une session.
 
 - `close_session` : ferme une session
 
-- `delete_and_commit` : supprime un objet et valide
+- `refresh_object` : rafraichit un objet
 
-- `commit_and_refresh` :valide une modification et refresh un objet
+- `delete_object` : supprime un objet
+
+- `delete_object_and_commit` : supprime un objet et valide
+
+- `commit_and_refresh_object` :valide une modification et rafraichit un objet
 
 - `get_session` : retourne une session
 
-- `get_session_for_script` : retourne une session à utilisation dans un script python
-
 - `yield_session` : génère une session
 
-- `get_sync_db` : génère une session synchrone
+###### 2.13.2.3. `SyncSessionManager`
 
-- `get_async_db` : génère une session asynchrone
+Herite de SessionManager
 
-##### 2.13.4 Sous Module `seed_manager`
+- `__init__.py` : (self, session_maker: sessionmaker[Session])
+
+###### 2.13.2.4. `AsyncSessionManager`
+
+Herite de SessionManager
+
+- `__init__.py` : (self, session_maker: async_sessionmaker[AsyncSession])
+
+##### 2.13.3 Sous Module `seed_manager`
 
 Les classes pour la gestion des seeds
 
@@ -1632,6 +1655,8 @@ Les classes pour la gestion des seeds
 
 - `run_seed` : démarre un seed
 
+- `get_pks_list` : retour la liste de identifiants des seeds dans les logs.
+
 **SeedManager**
 Le gestionnaire de seed
 
@@ -1644,6 +1669,6 @@ Le gestionnaire de seed
 
 - `down`: rollback les seeders .
 
-- `start`: lance un seeder .
+- `run`: démarre un seeder avec une directive d'action.
 
 - `run_seed_manager` : démarre les seeders

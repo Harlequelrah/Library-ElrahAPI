@@ -27,7 +27,7 @@ class RouteConfig:
         is_protected: bool = False,
         roles: list[str] | None = None,
         privileges: list[str] | None = None,
-        dependencies: list[Callable[..., Any] | None] = None,
+        dependencies: list | None = None,
         read_with_relations: bool | None = None,
         response_model: Any = None,
     ):
@@ -39,14 +39,14 @@ class RouteConfig:
         self.description = description
         self.response_model = response_model
         self.dependencies = dependencies if dependencies else []
-        self.read_with_relations = read_with_relations
+        self.__read_with_relations = read_with_relations
         self.roles = [role.strip().upper() for role in roles if roles] if roles else []
         self.privileges = (
             [auth.strip().upper() for auth in privileges] if privileges else []
         )
 
     @property
-    def read_with_relations(self) -> bool:
+    def read_with_relations(self) -> bool | None:
         return self.__read_with_relations
 
     @read_with_relations.setter
@@ -68,18 +68,13 @@ class RouteConfig:
             else:
                 return ""
         elif route_name == DefaultRoutesName.CHANGE_USER_STATE:
-            print("here")
             return f"/change-user-state/{{pk}}"
         else:
-            if route_name == DefaultRoutesName.SOFT_DELETE:
-                return f"/soft-delete/{{pk}}"
-            elif route_name in [
+            if route_name in [
                 DefaultRoutesName.BULK_CREATE,
                 DefaultRoutesName.BULK_DELETE,
             ]:
                 return f"/bulk"
-            elif route_name == DefaultRoutesName.BULK_SOFT_DELETE:
-                return f"/bulk/soft-delete"
         return f"/{route_name.value}"
 
     def extend_response_model(
@@ -124,9 +119,7 @@ class RouteConfig:
         if authorization_config.privileges:
             self.privileges.extend(authorization_config.privileges)
 
-    def get_authorizations(
-        self, authentication: AuthenticationManager
-    ) -> list[callable]:
+    def get_authorizations(self, authentication: AuthenticationManager) -> list:
         return authentication.check_authorizations(
             roles_name=self.roles, privileges_name=self.privileges
         )

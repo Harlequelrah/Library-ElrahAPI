@@ -1,5 +1,5 @@
 from copy import deepcopy
-from typing import Any
+from typing import Annotated, Any
 
 from elrahapi.authentication.authentication_manager import AuthenticationManager
 from elrahapi.crud.bulk_models import BulkDeleteModel
@@ -19,8 +19,9 @@ from elrahapi.router.router_namespace import (
     TypeRelation,
     TypeRoute,
 )
+from enum import Enum
 from elrahapi.utility.schemas import CountModel
-from elrahapi.utility.types import ElrahSession
+from elrahapi.utility.types import ElrahSession, RelationsClass
 from elrahapi.utility.utils import get_filters
 
 from fastapi import APIRouter, Depends, Request, status
@@ -31,7 +32,7 @@ class CustomRouterProvider:
     def __init__(
         self,
         prefix: str,
-        tags: list[str],
+        tags: list[str | Enum],
         crud: CrudForgery,
         roles: list[str] | None = None,
         privileges: list[str] | None = None,
@@ -40,12 +41,13 @@ class CustomRouterProvider:
         relations: list[BaseRelationship] | None = None,
     ):
         self.relations = relations or []
-        self.authentication: AuthenticationManager = (
-            authentication if authentication else None
-        )
-        self.get_access_token: callable | None = (
-            authentication.get_access_token if authentication else None
-        )
+        self.authentication: AuthenticationManager | None = authentication
+        self.get_access_token = None
+        if self.authentication:
+            self.get_access_token: Annotated = Annotated[
+                str, self.authentication.auth_handler.get_access_token
+            ]
+
         self.read_with_relations = read_with_relations
         self.ReadPydanticModel = crud.ReadPydanticModel
         self.FullReadPydanticModel = crud.FullReadPydanticModel
@@ -210,7 +212,7 @@ class CustomRouterProvider:
                 )
                 async def read_one(
                     pk: Any,
-                    with_deleted: bool | None = None,
+                    with_deleted: bool = False,
                     session: ElrahSession = Depends(
                         self.crud.session_manager.yield_session
                     ),
@@ -232,16 +234,14 @@ class CustomRouterProvider:
                 )
                 async def read_all(
                     request: Request,
-                    skip: int = None,
-                    limit: int = None,
-                    with_deleted: bool | None = None,
+                    skip: int | None = None,
+                    limit: int | None = None,
+                    with_deleted: bool = False,
                     session: ElrahSession = Depends(
                         self.crud.session_manager.yield_session
                     ),
                 ):
                     filters = get_filters(request=request)
-                    if not with_deleted:
-                        filters["is_deleted"] = False
                     return await self.crud.read_all(
                         skip=skip,
                         limit=limit,
@@ -343,27 +343,12 @@ class CustomRouterProvider:
                     session: ElrahSession = Depends(
                         self.crud.session_manager.yield_session
                     ),
+                    soft_delete: bool = False,
                 ):
-                    return await self.crud.delete(session=session, pk=pk)
-
-            if config.route_name == DefaultRoutesName.SOFT_DELETE:
-
-                @self.router.delete(
-                    path=config.route_path,
-                    summary=config.summary,
-                    description=config.description,
-                    dependencies=config.dependencies,
-                    status_code=status.HTTP_204_NO_CONTENT,
-                    operation_id=f"{config.route_name}_{self.crud.entity_name}",
-                    name=f"{config.route_name}_{self.crud.entity_name}",
-                )
-                async def soft_delete(
-                    pk: Any,
-                    session: ElrahSession = Depends(
-                        self.crud.session_manager.yield_session
-                    ),
-                ):
-                    return await self.crud.soft_delete(session=session, pk=pk)
+                    if soft_delete:
+                        return await self.crud.soft_delete(session=session, pk=pk)
+                    else:
+                        return await self.crud.delete(session=session, pk=pk)
 
             if config.route_name == DefaultRoutesName.BULK_DELETE:
 
@@ -381,30 +366,16 @@ class CustomRouterProvider:
                     session: ElrahSession = Depends(
                         self.crud.session_manager.yield_session
                     ),
+                    soft_delete: bool = False,
                 ):
-                    return await self.crud.bulk_delete(session=session, pk_list=pk_list)
-
-            if config.route_name == DefaultRoutesName.BULK_SOFT_DELETE:
-
-                @self.router.delete(
-                    path=config.route_path,
-                    summary=config.summary,
-                    description=config.description,
-                    dependencies=config.dependencies,
-                    status_code=status.HTTP_204_NO_CONTENT,
-                    operation_id=f"{config.route_name}_{self.crud.entity_name}",
-                    name=f"{config.route_name}_{self.crud.entity_name}",
-                )
-                async def bulk_soft_delete(
-                    pk_list: BulkDeleteModel,
-                    session: ElrahSession = Depends(
-                        self.crud.session_manager.yield_session
-                    ),
-                ):
-                    print("hello")
-                    return await self.crud.bulk_soft_delete(
-                        session=session, pk_list=pk_list
-                    )
+                    if soft_delete:
+                        return await self.crud.bulk_soft_delete(
+                            session=session, pk_list=pk_list
+                        )
+                    else:
+                        return await self.crud.bulk_delete(
+                            session=session, pk_list=pk_list
+                        )
 
             if config.route_name == DefaultRoutesName.BULK_CREATE:
 
@@ -531,27 +502,6 @@ class CustomRouterProvider:
                 ):
                     self.router.add_api_route(
                         endpoint=relation.delete_by_relation(entity_crud=self.crud),
-                        methods=["DELETE"],
-                        path=route_config.route_path,
-                        dependencies=route_config.dependencies,
-                        status_code=status.HTTP_204_NO_CONTENT,
-                        summary=route_config.summary,
-                        description=route_config.description,
-                        operation_id=f"{relation.relationship_name}_{route_config.route_name}_{self.crud.entity_name}",
-                        name=f"{relation.relationship_name}_{route_config.route_name}_{self.crud.entity_name}",
-                    )
-
-                if (
-                    route_config.route_name
-                    == RelationRoutesName.SOFT_DELETE_BY_RELATION
-                    and relation.is_verified_relation_rule(
-                        relation_route_name=route_config.route_name,
-                    )
-                ):
-                    self.router.add_api_route(
-                        endpoint=relation.soft_delete_by_relation(
-                            entity_crud=self.crud
-                        ),
                         methods=["DELETE"],
                         path=route_config.route_path,
                         dependencies=route_config.dependencies,

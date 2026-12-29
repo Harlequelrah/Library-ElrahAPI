@@ -33,8 +33,8 @@ class ManyToManyTableRelationship(BaseRelationship):
         relationship_key2_name: str,
         relation_table: Table,
         relations_routes_configs: list[RouteConfig] | None = None,
-        relations_authorizations_configs: AuthorizationConfig | None = None,
-        relations_responses_model_configs: ResponseModelConfig | None = None,
+        relations_authorizations_configs: list[AuthorizationConfig] | None = None,
+        relations_responses_model_configs: list[ResponseModelConfig] | None = None,
         default_public_relation_routes_name: list[RelationRoutesName] | None = None,
         default_protected_relation_routes_name: list[RelationRoutesName] | None = None,
     ):
@@ -64,7 +64,7 @@ class ManyToManyTableRelationship(BaseRelationship):
         entity_2 = await self.second_entity_crud.read_one(session=session, pk=pk2)
         entity_1_attr = getattr(entity_1, self.relationship_name)
         entity_1_attr.append(entity_2)
-        await entity_crud.session_manager.commit_and_refresh(
+        await entity_crud.session_manager.commit_and_refresh_object(
             session=session, object=entity_1
         )
 
@@ -93,7 +93,7 @@ class ManyToManyTableRelationship(BaseRelationship):
             entity_1_attr = getattr(entity_1, self.relationship_name)
             if entity_2 in entity_1_attr:
                 entity_1_attr.remove(entity_2)
-                await entity_crud.session_manager.commit_and_refresh(
+                await entity_crud.session_manager.commit_and_refresh_object(
                     session=session, object=entity_1
                 )
             else:
@@ -128,9 +128,10 @@ class ManyToManyTableRelationship(BaseRelationship):
         async def endpoint(
             pk1: Any, pk2: Any, session: ElrahSession = Depends(self.yield_session)
         ):
-            self.delete_relation(
-                session=session, entity_crud=entity_crud, pk1=pk1, pk2=pk2
-            )
+            self.delete_relation(entity_crud=entity_crud)
+            # self.delete_relation(
+            #     session=session, entity_crud=entity_crud, pk1=pk1, pk2=pk2
+            # )
             return await self.second_entity_crud.delete(session=session, pk=pk2)
 
         return endpoint
@@ -143,7 +144,7 @@ class ManyToManyTableRelationship(BaseRelationship):
             request: Request,
             pk1: Any,
             skip: int = 0,
-            limit: int = None,
+            limit: int|None = None,
             session: ElrahSession = Depends(self.yield_session),
         ):
             filters = get_filters(request=request)

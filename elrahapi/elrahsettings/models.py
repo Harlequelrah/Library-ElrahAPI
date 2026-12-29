@@ -1,14 +1,14 @@
 from pydantic import field_validator
 from pydantic_settings import BaseSettings
-
+from pydantic import SecretStr
 
 class ElrahSettings(BaseSettings):
     project_name: str
     database: str
     environment: str = "development"
-    host:str
+    host: str
     database_username: str
-    database_password: str
+    database_password: SecretStr
     database_connector: str
     database_name: str
     database_async_connector: str
@@ -18,12 +18,15 @@ class ElrahSettings(BaseSettings):
     access_token_expiration: int | None
     refresh_token_expiration: int | None
     temp_token_expiration: int | None
-    secret_key: str
+    otp_expire_time: int | None
+    smtp_email: str | None
+    smtp_password: SecretStr | None
+    secret_key: SecretStr
     algorithm: str
     seeders_logs: str = "seeders.log"
     issuer: str
     audience: str
-    redis_url:str|None
+    redis_url: str | None
 
     @property
     def debug(self) -> bool:
@@ -34,6 +37,7 @@ class ElrahSettings(BaseSettings):
         "access_token_expiration",
         "refresh_token_expiration",
         "temp_token_expiration",
+        "otp_expire_time",
         mode="before",
     )
     @classmethod

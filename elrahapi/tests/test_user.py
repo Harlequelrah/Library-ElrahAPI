@@ -36,7 +36,7 @@ class TestUser(ElrahTest):
         client,
         fake_test_user,
         expected_user_value: dict,
-        fake_access_token: str,
+        fake_access_token: dict,
     ):
         headers = self._add_token_to_headers(
             token=fake_access_token, token_type="access_token"
@@ -52,7 +52,7 @@ class TestUser(ElrahTest):
         client,
         fake_test_user,
         expected_user_value: dict,
-        fake_access_token: str,
+        fake_access_token: dict,
     ):
         headers = self._add_token_to_headers(
             token=fake_access_token, token_type="access_token"
@@ -71,7 +71,7 @@ class TestUser(ElrahTest):
         fake_test_user,
         fake_update_user,
         expected_user_value: dict,
-        fake_access_token: str,
+        fake_access_token: dict,
     ):
         headers = self._add_token_to_headers(
             token=fake_access_token, token_type="access_token"
@@ -93,7 +93,7 @@ class TestUser(ElrahTest):
         client,
         fake_test_user,
         expected_user_value: dict,
-        fake_access_token: str,
+        fake_access_token: dict,
     ):
         headers = self._add_token_to_headers(
             token=fake_access_token, token_type="access_token"
@@ -112,7 +112,7 @@ class TestUser(ElrahTest):
         client,
         fake_test_user,
         expected_user_value: dict,
-        fake_access_token: str,
+        fake_access_token: dict,
     ):
         headers = self._add_token_to_headers(
             token=fake_access_token, token_type="access_token"

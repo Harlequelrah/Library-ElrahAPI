@@ -14,6 +14,7 @@ from elrahapi.router.router_namespace import (
 )
 from elrahapi.router.router_routes_name import (
     DefaultRoutesName,
+    RelationRoutesName,
     RoutesName,
 )
 from pydantic import BaseModel
@@ -23,7 +24,9 @@ from fastapi import Depends
 
 def exclude_route(
     routes: list[RouteConfig],
-    exclude_routes_name: list[RoutesName] | None = None,
+    exclude_routes_name: (
+        list[DefaultRoutesName] | list[RelationRoutesName] | None
+    ) = None,
 ):
     init_data: list[RouteConfig] = []
     if exclude_routes_name:
@@ -36,7 +39,7 @@ def exclude_route(
 def get_single_route(
     route_name: DefaultRoutesName, type_route: TypeRoute | None = TypeRoute.PUBLIC
 ) -> RouteConfig:
-    config: DefaultRouteConfig = DEFAULT_ROUTES_CONFIGS.get(route_name)
+    config: DefaultRouteConfig|None = DEFAULT_ROUTES_CONFIGS.get(route_name)
     if config:
         return RouteConfig(
             route_name=route_name,
@@ -51,9 +54,9 @@ def get_single_route(
 
 def initialize_dependecies(
     config: RouteConfig,
-    authentication: AuthenticationManager = None,
-    roles: list[str] = None,
-    privileges: list[str] = None,
+    authentication: AuthenticationManager|None = None,
+    roles: list[str]|None = None,
+    privileges: list[str] |None = None,
 ):
     if not authentication:
         return []
@@ -66,14 +69,14 @@ def initialize_dependecies(
             for privilege in privileges:
                 config.privileges.append(privilege)
         if config.roles or config.privileges:
-            authorizations: list[callable] = config.get_authorizations(
+            authorizations: list = config.get_authorizations(
                 authentication=authentication
             )
-            dependencies: list[Depends] = [
+            dependencies: list = [
                 Depends(authorization) for authorization in authorizations
             ]
         else:
-            dependencies = [Depends(authentication.get_access_token)]
+            dependencies = [Depends(authentication.auth_handler.get_access_token)]
     return dependencies
 
 
@@ -139,8 +142,8 @@ def format_init_data(
     FullReadPydanticModel: Type[BaseModel] | None = None,
 ):
     formatted_data: list[RouteConfig] = []
-
-    formatted_data = exclude_route(init_data, exclude_routes_name)
+    if exclude_routes_name is not None:
+        formatted_data = exclude_route(init_data, exclude_routes_name)
     formatted_data = (
         formatted_data
         if authorizations is None

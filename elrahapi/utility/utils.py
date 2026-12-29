@@ -1,6 +1,5 @@
-
-from typing import Any, Type
 from datetime import datetime
+from typing import Any
 from elrahapi.authorization.privilege.schemas import PrivilegeCreateModel
 from elrahapi.crud.crud_models import CrudModels
 from elrahapi.router.router_routes_name import CREATE_ALL_PRIVILEGE_ROUTES_NAME
@@ -12,10 +11,10 @@ from sqlalchemy.sql import Select
 from fastapi import Request
 
 
-def map_list_to(
+def map_list_to_sqlalchemy_list(
     obj_list: list[BaseModel],
     obj_sqlalchemy_class: type,
-    obj_pydantic_class: Type[BaseModel],
+    obj_pydantic_class: type[BaseModel],
 ):
     try:
         if not obj_list:
@@ -29,7 +28,7 @@ def map_list_to(
         raise ValueError(f"Error mapping list to SQLAlchemy class: {e}") from e
 
 
-def update_entity(existing_entity, update_entity: Type[BaseModel]):
+def update_entity(existing_entity, update_entity: BaseModel):
     validate_update_entity = update_entity.model_dump(exclude_unset=True)
     for key, value in validate_update_entity.items():
         if value is not None and hasattr(existing_entity, key):
@@ -48,7 +47,7 @@ def validate_value(value: Any):
     else:
         try:
             value = float(value)
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             value = str(value)
     return value
 
@@ -105,7 +104,9 @@ def get_filters(request: Request):
     return filters
 
 
-def get_entities_all_privilege_data(entities_names: list[str]) -> list[BaseModel]:
+def get_entities_all_privilege_data(
+    entities_names: list[str],
+) -> list[PrivilegeCreateModel]:
     privileges: list[PrivilegeCreateModel] = []
     operations = [op.value.upper() for op in CREATE_ALL_PRIVILEGE_ROUTES_NAME]
     for entity_name in entities_names:
@@ -118,15 +119,17 @@ def get_entities_all_privilege_data(entities_names: list[str]) -> list[BaseModel
             privileges.append(privilege)
     return privileges
 
+
 def update_expected_value_dates(expected_value: dict) -> dict:
-        current_date = datetime.now().replace(microsecond=0).isoformat()
-        expected_value.update(
-            {
-                "date_created": current_date,
-                "date_updated": current_date,
-            }
-        )
-        return expected_value
+    current_date = datetime.now().replace(microsecond=0).isoformat()
+    expected_value.update(
+        {
+            "date_created": current_date,
+            "date_updated": current_date,
+        }
+    )
+    return expected_value
+
 
 def exclude_dates_from_json(expected_value: dict) -> dict:
     expected_value.pop("date_created", None)

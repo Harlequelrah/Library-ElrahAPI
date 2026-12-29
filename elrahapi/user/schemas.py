@@ -14,7 +14,7 @@ class UserBaseModel(BaseModel):
 
 
 class UserCreateModel:
-    password: str = Field(examples=["m*td*pa**e"])
+    password: str = Field(examples=["pa**word"])
 
 
 class UserPatchModel:

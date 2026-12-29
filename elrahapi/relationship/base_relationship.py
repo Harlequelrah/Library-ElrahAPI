@@ -12,7 +12,7 @@ from elrahapi.router.router_crud import (
     initialize_dependecies,
     set_response_models,
 )
-from elrahapi.router.router_routes_name import RelationRoutesName
+from elrahapi.router.router_routes_name import RelationRoutesName, RoutesName
 
 
 class BaseRelationship(ABC):
@@ -23,8 +23,8 @@ class BaseRelationship(ABC):
         relationship_name: str,
         second_entity_crud: CrudForgery,
         relations_routes_configs: list[RouteConfig] | None = None,
-        relations_authorizations_configs: AuthorizationConfig | None = None,
-        relations_responses_model_configs: ResponseModelConfig | None = None,
+        relations_authorizations_configs: list[AuthorizationConfig] | None = None,
+        relations_responses_model_configs: list[ResponseModelConfig] | None = None,
         default_public_relation_routes_name: list[RelationRoutesName] | None = None,
         default_protected_relation_routes_name: list[RelationRoutesName] | None = None,
     ):
@@ -38,16 +38,17 @@ class BaseRelationship(ABC):
         self.default_protected_relation_routes_name = (
             default_protected_relation_routes_name or []
         )
-        self.relations_authorizations_configs = relations_authorizations_configs or []
-        self.relations_responses_model_configs = relations_responses_model_configs or []
+        self.relations_authorizations_configs : list[AuthorizationConfig] = relations_authorizations_configs or []
+        self.relations_responses_model_configs:list[ResponseModelConfig] = relations_responses_model_configs or []
         self.yield_session = second_entity_crud.session_manager.yield_session
+        self.type_relation=None
 
     def get_second_model_key(self):
         return self.second_entity_crud.crud_models.get_pk()
 
     def is_verified_relation_rule(
         self,
-        relation_route_name: RelationRoutesName,
+        relation_route_name: RoutesName,
     ):
         return relation_route_name in self.RELATION_RULES
 
@@ -146,20 +147,6 @@ class BaseRelationship(ABC):
                     ),
                 )
                 routes_configs.append(route_config)
-            if route_name == RelationRoutesName.SOFT_DELETE_BY_RELATION:
-                route_config = RouteConfig(
-                    route_name=route_name,
-                    route_path=path + "/soft-delete",
-                    summary=f"Soft Delete {self.relationship_name}",
-                    description=f"Allow to soft delete {second_entity_name} by the relation",
-                    is_activated=True,
-                    is_protected=(
-                        True
-                        if route_name in self.default_protected_relation_routes_name
-                        else False
-                    ),
-                )
-                routes_configs.append(route_config)
             if route_name == RelationRoutesName.CREATE_BY_RELATION:
                 route_config = RouteConfig(
                     route_name=route_name,
@@ -232,7 +219,7 @@ class BaseRelationship(ABC):
         purged_routes_configs = self.purge_relations(routes_configs)
         purged_routes_configs = (
             add_authorizations(
-                routes_configs=purged_routes_configs,
+                routes_config=purged_routes_configs,
                 authorizations=self.relations_authorizations_configs,
             )
             if self.relations_authorizations_configs
@@ -242,6 +229,7 @@ class BaseRelationship(ABC):
             set_response_models(
                 routes_config=purged_routes_configs,
                 response_model_configs=self.relations_responses_model_configs,
+                read_with_relations=False
             )
             if self.relations_responses_model_configs
             else purged_routes_configs
@@ -261,7 +249,7 @@ class BaseRelationship(ABC):
         privileges: list[str] | None = None,
     ) -> list[RouteConfig]:
         if not authentication:
-            routes_configs
+            return routes_configs
         for route_config in routes_configs:
             if route_config.is_protected:
                 route_config.dependencies = initialize_dependecies(
