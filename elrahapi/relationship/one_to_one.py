@@ -24,7 +24,6 @@ class OneToOneRelationship(BaseRelationship):
         RelationRoutesName.CREATE_BY_RELATION,
         RelationRoutesName.UPDATE_BY_RELATION,
         RelationRoutesName.PATCH_BY_RELATION,
-        RelationRoutesName.SOFT_DELETE_BY_RELATION,
         RelationRoutesName.DELETE_BY_RELATION,
     ]
 
@@ -33,8 +32,8 @@ class OneToOneRelationship(BaseRelationship):
         relationship_name: str,
         second_entity_crud: CrudForgery,
         relations_routes_configs: list[RouteConfig] | None = None,
-        relations_authorizations_configs: AuthorizationConfig | None = None,
-        relations_responses_model_configs: ResponseModelConfig | None = None,
+        relations_authorizations_configs: list[AuthorizationConfig] | None = None,
+        relations_responses_model_configs: list[ResponseModelConfig] | None = None,
         default_public_relation_routes_name: list[RelationRoutesName] | None = None,
         default_protected_relation_routes_name: list[RelationRoutesName] | None = None,
     ):
@@ -77,7 +76,7 @@ class OneToOneRelationship(BaseRelationship):
         entity_1 = await entity_crud.read_one(session=session, pk=pk1)
         entity_2 = await self.second_entity_crud.read_one(session=session, pk=pk2)
         setattr(entity_1, self.relationship_name, entity_2)
-        await entity_crud.session_manager.commit_and_refresh(
+        await entity_crud.session_manager.commit_and_refresh_object(
             session=session, object=entity_1
         )
 
@@ -99,7 +98,7 @@ class OneToOneRelationship(BaseRelationship):
         ):
             entity_1 = await entity_crud.read_one(session=session, pk=pk1)
             setattr(entity_1, self.relationship_name, None)
-            await entity_crud.session_manager.commit_and_refresh(
+            await entity_crud.session_manager.commit_and_refresh_object(
                 session=session, object=entity_1
             )
 
@@ -136,32 +135,25 @@ class OneToOneRelationship(BaseRelationship):
         async def endpoint(
             pk1: Any,
             session: ElrahSession = Depends(self.yield_session),
+            soft_delete:bool=False
         ):
             entity_1 = await entity_crud.read_one(session=session, pk=pk1)
             entity_2 = getattr(entity_1, self.relationship_name)
             e2_pk = getattr(entity_2, self.second_entity_crud.primary_key_name)
             entity_2 = None
-            return await self.second_entity_crud.delete(session=session, pk=e2_pk)
-
-        return endpoint
-
-    def soft_delete_by_relation(self, entity_crud: CrudForgery):
-        async def endpoint(
-            pk1: Any,
-            session: ElrahSession = Depends(self.yield_session),
-        ):
-            entity_1 = await entity_crud.read_one(session=session, pk=pk1)
-            entity_2 = getattr(entity_1, self.relationship_name)
-            e2_pk = getattr(entity_2, self.second_entity_crud.primary_key_name)
-            entity_2 = None
-            return await self.second_entity_crud.soft_delete(session=session, pk=e2_pk)
+            if soft_delete:
+                return await self.second_entity_crud.soft_delete(
+                    session=session, pk=e2_pk
+                )
+            else:
+                return await self.second_entity_crud.delete(session=session, pk=e2_pk)
 
         return endpoint
 
     def read_one_by_relation(self, entity_crud: CrudForgery):
         async def endpoint(
             pk1: Any,
-            with_deleted: bool | None = None,
+            with_deleted: bool  = False,
             session: ElrahSession = Depends(self.yield_session),
         ):
             e1 = await entity_crud.read_one(
@@ -193,7 +185,7 @@ class OneToOneRelationship(BaseRelationship):
             entity_2 = await self.second_entity_crud.update(
                 session=session, pk=pk2, update_obj=update_obj, is_full_update=True
             )
-            await entity_crud.session_manager.commit_and_refresh(
+            await entity_crud.session_manager.commit_and_refresh_object(
                 session=session, object=entity_1
             )
             return entity_2
@@ -215,7 +207,7 @@ class OneToOneRelationship(BaseRelationship):
             entity_2 = await self.second_entity_crud.update(
                 session=session, pk=pk2, update_obj=update_obj, is_full_update=False
             )
-            await entity_crud.session_manager.commit_and_refresh(
+            await entity_crud.session_manager.commit_and_refresh_object(
                 session=session, object=entity_1
             )
             return entity_2

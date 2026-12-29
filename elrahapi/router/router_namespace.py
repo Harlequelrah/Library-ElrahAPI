@@ -45,13 +45,7 @@ DEFAULT_ROUTES_CONFIGS: dict[DefaultRoutesName, DefaultRouteConfig] = {
     ),
     DefaultRoutesName.DELETE: DefaultRouteConfig(
         "Delete an entity", "Allow to delete an entity"
-    ),
-    DefaultRoutesName.SOFT_DELETE: DefaultRouteConfig(
-        "Soft delete an entity", "Allow to soft delete an entity"
-    ),
-    DefaultRoutesName.BULK_SOFT_DELETE: DefaultRouteConfig(
-        "Bulk soft delete an entity", "Allow to bulk soft delete many entities"
-    ),
+    )
 }
 
 

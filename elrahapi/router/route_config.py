@@ -27,7 +27,7 @@ class RouteConfig:
         is_protected: bool = False,
         roles: list[str] | None = None,
         privileges: list[str] | None = None,
-        dependencies: list|None = None,
+        dependencies: list | None = None,
         read_with_relations: bool | None = None,
         response_model: Any = None,
     ):
@@ -46,7 +46,7 @@ class RouteConfig:
         )
 
     @property
-    def read_with_relations(self) -> bool|None:
+    def read_with_relations(self) -> bool | None:
         return self.__read_with_relations
 
     @read_with_relations.setter
@@ -68,18 +68,13 @@ class RouteConfig:
             else:
                 return ""
         elif route_name == DefaultRoutesName.CHANGE_USER_STATE:
-            print("here")
             return f"/change-user-state/{{pk}}"
         else:
-            if route_name == DefaultRoutesName.SOFT_DELETE:
-                return f"/soft-delete/{{pk}}"
-            elif route_name in [
+            if route_name in [
                 DefaultRoutesName.BULK_CREATE,
                 DefaultRoutesName.BULK_DELETE,
             ]:
                 return f"/bulk"
-            elif route_name == DefaultRoutesName.BULK_SOFT_DELETE:
-                return f"/bulk/soft-delete"
         return f"/{route_name.value}"
 
     def extend_response_model(
@@ -124,9 +119,7 @@ class RouteConfig:
         if authorization_config.privileges:
             self.privileges.extend(authorization_config.privileges)
 
-    def get_authorizations(
-        self, authentication: AuthenticationManager
-    ) -> list:
+    def get_authorizations(self, authentication: AuthenticationManager) -> list:
         return authentication.check_authorizations(
             roles_name=self.roles, privileges_name=self.privileges
         )
