@@ -12,7 +12,7 @@ Cette commande permet de générer un projet FASTAPI avec une archictecture déf
 elrahapi startproject nomduprojet
 ```
 
-**`architecture`:**
+**`architecture minimale`** (les répertoires `auth`, `logger`, `tests` et `database/seeders` sont optionnels) :
 
 ```
 nomduprojet/
@@ -32,43 +32,29 @@ nomduprojet/
 │   ├── settings/
 ```
 
-**`repertoire settings`** :
+**`app/settings/` créé par défaut :**
 
 ```
-├── auth
+app/settings/
+├── __init__.py
+├── config/
 │   ├── __init__.py
-│   ├── cruds.py
-│   ├── meta_models.py
-│   ├── models.py
-│   ├── routers.py
-│   └── schemas.py
-├── config
-│   ├── __init__.py
-│   ├── auth_config.py
 │   ├── database_config.py
-│   ├── env_config.py
-│   └── seeders_logger_config.py
-├── database
-│   ├── seeders
-│   │   ├── __init__.py
-│   │   ├── privilege_seed.py
-│   │   ├── role_privilege_seed.py
-│   │   ├── role_seed.py
-│   │   ├── seed_manager_seed.py
-│   │   ├── user_privilege_seed.py
-│   │   ├── user_role_seed.py
-│   │   └── user_seed.py
-│   ├── __init__.py
-│   ├── base.py
-│   └── models_metadata.py
-├── logger
-│   ├── __init__.py
-│   ├── crud.py
-│   ├── model.py
-│   ├── router.py
-│   └── schema.py
-└── __init__.py
+│   └── env_config.py
+└── database/
+    ├── __init__.py
+    ├── base.py
+    └── models_metadata.py
 ```
+
+Les options ajoutent les éléments correspondants :
+
+- `--auth` : configuration et fichiers d'authentification ;
+- `--logger` : routeur et modèles de logs ;
+- `--seeders` : seeders et configuration de journalisation ;
+- `--tests` : dossier de tests.
+
+Les fichiers générés par `--logger` et les seeders par défaut de `--seeders` importent la configuration d'authentification. Pour utiliser ces options avec les modèles fournis, inclure aussi `--auth`.
 
 ## **1.2. `Commande de mise à jour de l'application`**
 
@@ -77,12 +63,8 @@ nomduprojet/
    elrahapi updateproject
 ```
 
-**note** : Pour les commandes `1.1` et `1.2` : On a les arguments
-
-- --tests : pour rajouter un dossier de tests ;
-- --logger : pour rajouter le repertoire pour le logger ;
-- --auth : pour rajouter l'authentification ;
-- --seeders : pour ajouter un dossier avec des seeders par défault.
+**Note** : Ces options peuvent être passées à `startproject` ou `updateproject` :
+`--tests`, `--logger`, `--auth` et `--seeders`.
 
 ## **1.3. `Commande de lancement de l'application`**
 
@@ -116,6 +98,22 @@ sqlapp/
 ├── utils.py
 ├── meta_models.py
 ```
+
+## **1.5. `Commande pour avoir de l'aide`**
+
+```bash
+  elrahapi --help
+```
+
+Les commandes des seeders prennent l'action en argument positionnel (`up` ou `down`), et non sous la forme `--up`/`--down` :
+
+```bash
+elrahapi run_seed nomduseeder [up|down]
+elrahapi run_seed_manager [up|down]
+elrahapi generate_secret_key [HS256|HS384|HS512]
+```
+
+`generate_secret_key` écrit la clé et l'algorithme dans le fichier `.env` du dossier courant (algorithme par défaut : `HS256`).
 
 # **2. `Modules`**
 
@@ -243,7 +241,7 @@ Ce sous module comporte certaines types réutilisables .
 
 - **`ElrahSession`** : un alias pour représenter une session synchrone ou asynchrone
 
-### **2.2.3. Sous module `schemas`**
+### **2.2.4. Sous module `schemas`**
 
 Ce sous module comporte des schémas pydantic réutilisables .
 
@@ -265,7 +263,7 @@ Ce sous module comporte des schémas pydantic réutilisables .
 
 - is_deleted: **bool**
 
-### **2.2.4. Sous module `models`**
+### **2.2.5. Sous module `models`**
 
     - date_created :  **mapped_column(DateTime)**
 
@@ -304,9 +302,11 @@ Ce sous module définit des classes pydantics et enumerations pour la gestions d
   - temp_token: str
   - token_type: str
 
-- FullTempToken(TempToken):
+- FullTempToken :
+  - full_temp_token: str
   - status: str
   - message: str
+  - token_type: str
 
 - TokenType(Enum):
   - ACCESS_TOKEN
@@ -326,6 +326,12 @@ Ce sous module comporte des variables , constantes et éléments réutilisable d
 - `REFRESH_TOKEN_EXPIRATION`
 
 - `ACCESS_TOKEN_EXPIRATION`
+
+- `TEMP_TOKEN_EXPIRATION`
+
+- `OTP_EXPIRE_TIME`
+
+Les durées de validité sont exprimées en millisecondes.
 
 ### **2.3.3 Sous module `authentication_manager`**
 
@@ -349,19 +355,15 @@ ce sous module définit les classes et fonctions utilisées pour l'authentificat
 
 - `__init__` :
   - **paramètres** :
-    - `settings` : **ElrahSettings** , le schéma pour les configurations de variables d'environnement.
-
     - `authentication_models` : **CrudModels** , definit les classes et attributs pour l'authentification
-
-    - security : **OAuth2PasswordBearer | HTTPBearer | None**
+    - `session_manager` : **SessionManager**
+    - `auth_handler` : **AuthHandler**, configuré avec les paramètres de sécurité et d'environnement
 
 - `authenticate_user` : authentifie un utilisateur
   - **paramètres** :
     - password : **str**
-
-    - username_or_email : **str**
-
-    - session : **Optional[Session]**
+    - session : **ElrahSession**
+    - sub : **str | None** (username, email ou identifiant)
 
   - **sortie** : **authentication_models.sqlalchemy_model**
 
@@ -375,23 +377,24 @@ ce sous module définit les classes et fonctions utilisées pour l'authentificat
 
   - **sortie** : **dict**
 
-- `get_access_token` : retourne le token d'accès de l'utilisateur actuellement authentifié .
-  - **sortie** : **str**
-
-- `get_current_user` : retourne l'utilisateur actuellement authentifié .
-  - **sortie** : **User**
-
-- `validate_token` : valide le token et retourne un payload
-  - **paramètres** :
-    - token : **str**
-
-  - **sortie** : **dict[str,any]**
-
 - `refresh_token` : rafraichi un token d'acces par un token de rafraichissement
   - **paramètres** :
-    - refresh_token_datat : **RefreshToken**
+    - session : **ElrahSession**
+    - refresh_token_data : **RefreshToken**
 
-  - **sortie** : **AccessToken**
+  - **sortie** : dictionnaire conforme au modèle **AccessToken**
+
+- `get_sub_from_token` : valide le token via `AuthHandler` et retourne son sujet.
+
+- `get_token_duration` : retourne la durée configurée du type de jeton en millisecondes.
+
+- `build_login_token` : construit la paire de jetons d'accès et de rafraîchissement.
+
+- `get_user_by_sub` : retrouve un utilisateur par identifiant, email ou nom d'utilisateur (`sub`, `session`).
+
+- `is_authorized` : vérifie un rôle ou un privilège pour le sujet indiqué.
+
+- `is_existing_user` : vérifie si un utilisateur correspondant au sujet existe.
 
 - `check_authorizations` : vérifie des authorizations suivant des roles ou privilèges en retournant un objet **callable** qui sera utilisé comme dépendence
   - **paramètres** :
@@ -403,48 +406,30 @@ ce sous module définit les classes et fonctions utilisées pour l'authentificat
 
 - `check_authorization` : vérifie une autorisation suivant un role ou un privilège en retournant un objet **callable** qui sera utilisé comme dépendence
   - **paramètres** :
-    - privilege_name: **str**
+    - privilege_name: **str | None**
 
-    - role_name : **str**
+    - role_name : **str | None** (un seul des deux paramètres doit être fourni)
 
   - **sortie** : **callable**
 
-- `get_user_by_sub` : retourne un utilisateur à partir de son username ou email
-  - **paramètres** :
-    - username_or_email : **str**
-
-    - db : **Session**
-
-  - **sortie** : **authentication_models.sqlalchemy_model**
-
-- `is_unique` : méthode pour vérifier si l'email ou le username est unique .
-  - **paramètres** :
-    - sub : **str**
-
-  - **sortie** : **bool**
-
 - `read_one_user` : méthode lire un utilisateur à partir de son id , son email ou de son username .
   - **paramètres** :
-    - credential : **str|int**
-    - db : Optional[Session] = None
+    - session : **ElrahSession**
+    - sub : **str**
 
   - **sortie** : **authentication_models.sqlalchemy_model**
 
 - `change_password` : méthode pour changer le mot de passe d'un utilisateur
   - **paramètres** :
-    - username_or_email : **str**
-
+    - session : **ElrahSession**
+    - sub : **str**
     - current_password : **str**
-
-    - new_passowrd : **str**
-
-  - **sortie** : **Reponse avec status code 204**
+    - new_password : **str**
 
 - `change_user_state` : méthode pour changer le statut d'activité d'un utilisateur
   - **paramètres** :
     - pk : la clé primaire
-
-  - **sortie** : **Reponse avec status code 204**
+    - session : **ElrahSession**
 
 ### **2.3.4 Sous module `authentication_router_provider`**
 
@@ -453,7 +438,7 @@ Ce sous module définit la classe AuthenticationRouterProvider pour gérer le ro
 - **`Attributs`** :
   - authentication : **AuthenticationManager**
 
-  - read_with_relations : **Optional[bool]**
+  - read_with_relations : **bool** (défaut `False`)
 
   - roles : **Optional[list[str]]**
 
@@ -466,7 +451,7 @@ Ce sous module définit la classe AuthenticationRouterProvider pour gérer le ro
     - **parametres** :
       - authentication : **AuthenticationManager**
 
-      - read_with_relations : **Optional[bool]**
+      - read_with_relations : **bool** (défaut `False`)
 
       - roles : **Optional[list[str]]**
 
@@ -483,7 +468,12 @@ Ce sous module définit la classe AuthenticationRouterProvider pour gérer le ro
       - response_model_configs : **Optional[list[ResponseModelConfig]]**
 
     - **sortie** : APIRouter
-    -
+
+Le routeur retourné porte déjà le préfixe `/auth`; ajoutez-le à FastAPI sans lui ajouter une seconde fois ce préfixe.
+
+### **2.3.5 Sous module `auth_handler`**
+
+`AuthHandler` reçoit `ElrahSettings`, encode les JWT avec `jwt_encode` et les valide avec `validate_token`. Les classes concrètes `Oauth2PasswordBearerHandler` et `HttpBearerHandler` prennent aussi un schéma de sécurité et exposent `get_access_token` comme dépendance FastAPI. `get_current_user_sub` est une dépendance qui valide le jeton et renvoie son sujet.
 
 ## **2.4 Sous module `otp_setup`**
 
@@ -507,15 +497,11 @@ Ce sous module comporte les classes `OTPAuthManager` et `OTPAuthRouterProvider`
 - **méthodes**
   - `__init__` :
     - **paramètres** :
-      - redis: **Redis**
-
       - session_manager : **SessionManager**
-
-      - settings : **ElrahSettings**
-
       - authentication_models: CrudModels
+      - redis: **Redis**
+      - auth_handler : **AuthHandler**
 
-      - security: **OAuth2PasswordBearer | HTTPBearer | None**
 
 - `generate_otp` : une méthode qui genère un code OTP que vous pouvez adapter à vos besoins.
   - **sortie** : code OTP
@@ -526,11 +512,17 @@ Ce sous module comporte les classes `OTPAuthManager` et `OTPAuthRouterProvider`
 
     - otp : **str**
 
+`OTPAuthRouterProvider` reçoit `otp_authentication: OTPAuthManager`, ainsi que les options `read_with_relations=False`, `roles` et `privileges`.
+
+`OTPAuthRouterProvider.get_auth_router()` ajoute le point d'entrée `POST /auth/login` qui envoie le code et renvoie un `FullTempToken` (le routeur a déjà le préfixe `/auth`). La bibliothèque ne fournit pas de point d'entrée de vérification OTP : l'application doit implémenter cette étape avec `OTPVerification` (`otp`, `temp_token`). Le champ `temp_token` reçoit la valeur `full_temp_token` renvoyée par le login. `OTP_EXPIRE_TIME` est exprimé en millisecondes et Redis utilise cette durée comme TTL.
+
+L'envoi actuel utilise SMTP SSL Gmail (`smtp.gmail.com:465`) avec `SMTP_EMAIL` et un mot de passe d'application dans `SMTP_PASSWORD`.
+
 ## **2.5. Module `authorization`**
 
 Ce module contient des classes et des fonctions utilisées pour l'autorisation.
 
-### 2.4.1. Sous module `base_meta_model`
+### 2.5.1. Sous module `base_meta_model`
 
 Ce sous module contient des models Meta pour définir les models liés à l'authorization et pour lire partiellement des données .
 
@@ -543,24 +535,23 @@ Ce sous module contient des models Meta pour définir les models liés à l'auth
 
   - is_active : **mapped_column(Boolean)**
 
-- `MetaAuthorizationBaseModel(BaseModel)` : classe pour définir les Models Meta pour Role et Privilege .
+- `MetaAuthorizationBaseModel(BaseModel)` : champs de lecture partagés par Role et Privilege :
+  - name : **str**
+  - description : **str**
   - is_active : **bool**
 
-- `MetaAuthorizationReadModel(MetaAuthorizationModel)` , classe pour définir les Models Pydantic complet pour Role et Privilege.
+- `MetaAuthorizationReadModel(MetaAuthorizationBaseModel)` : ajoute les champs d'identifiant et de suivi (`id`, dates et `is_deleted`).
 
-- name : **str**
 
-- id : **int**
-
-### **2.4.2. Sous module `role`**
+### **2.5.2. Sous module `role`**
 
 Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité Role .
 
-#### **2.4.2.1. Sous module `models`**
+#### **2.5.2.1. Sous module `models`**
 
 - `RoleModel(MetaAuthorization)`
 
-#### **2.4.2.2. Sous module `schemas`**
+#### **2.5.2.2. Sous module `schemas`**
 
 - `RoleBaseModel(BaseModel)` :
   - name : **str**
@@ -585,24 +576,24 @@ Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité
 - `RoleFullReadModel(MetaAuthorizationReadModel)`
   - role_privileges : **list[MetaAuthorizationBaseModel]**
 
-  - role_users : **list[MetaRoleUsers]**
+  - role_users : **list[RoleUserInRole]**
 
-#### **2.4.2.3. Sous module `meta_models`**
+#### **2.5.2.3. Sous module `meta_models`**
 
-- `MetaRoleUsers(BaseModel)`
-  - user_id : int
+- `RoleUserInRole(BaseModel)`
+  - user : **UserInRoleUser**
 
-  - is_active : int
+  - is_active : **bool**
 
-### **2.4.3. Sous module `privilege`**
+### **2.5.3. Sous module `privilege`**
 
 Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité Privilege .
 
-#### **2.4.3.1 Sous module `models`**
+#### **2.5.3.1 Sous module `models`**
 
 - `PrivilegeModel(MetaAuthorization)`
 
-#### **2.4.3.2 Sous module `schemas`**
+#### **2.5.3.2 Sous module `schemas`**
 
 - `PrivilegeBaseModel(BaseModel)`
   - name : **str**
@@ -627,20 +618,20 @@ Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité
 - `PrivilegeFullReadModel(PrivilegeReadModel)` :
   - privilege_roles : **Optional[list[MetaAuthorizationBaseModel]]**
 
-  - privilege_users : **Optional[list[MetaPrivilegeUsers]]**
+  - privilege_users : **Optional[list[PrivilegeUserInPrivilege]]**
 
-#### **2.4.3.3 Sous module `meta_models`**
+#### **2.5.3.3 Sous module `meta_models`**
 
-- `MetaPrivilegeUsers` :
-  - `user_id`:int
+- `PrivilegeUserInPrivilege` :
+  - `user`: **UserInPrivilegeUser**
 
   - `is_active` : **bool**
 
-### **2.4.4. Sous module `role_privilege`**
+### **2.5.4. Sous module `role_privilege`**
 
 Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité RolePrivilege .
 
-#### **2.4.4.1. Sous module `models`**
+#### **2.5.4.1. Sous module `models`**
 
 - `RolePrivilegeModel`
   - id : **mapped_column(Integer)**
@@ -649,22 +640,30 @@ Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité
 
   - privilege_id : **mapped_column(Integer)**
 
-#### **2.4.4.2. Sous module `schemas`**
+  - is_active : **mapped_column(Boolean)**
+
+#### **2.5.4.2. Sous module `schemas`**
 
 - `RolePrivilegeCreateModel(BaseModel)`
   - role_id : **int**
 
   - privilege_id : **int**
 
+  - is_active : **bool**, défaut `True`
+
 - `RolePrivilegeUpdateModel(BaseModel)`
   - role_id : **int**
 
   - privilege_id : **int**
 
+  - is_active : **bool**
+
 - `RolePrivilegePatchModel(BaseModel)`
   - role_id : **Optional[int]**
 
   - privilege_id : **Optional[int]**
+
+  - is_active : **Optional[bool]**
 
 - `RolePrivilegeReadModel(RolePrivilegeCreateModel)`
   - id : **int**
@@ -676,11 +675,11 @@ Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité
 
   - privilege : **MetaAuthorizationBaseModel**
 
-### **2.4.5. Sous module `user_privilege`**
+### **2.5.5. Sous module `user_privilege`**
 
 Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité UserPrivilege .
 
-#### **2.4.5.1 Sous module `models`**
+#### **2.5.5.1 Sous module `models`**
 
 - `UserPrivilegeModel`
   - id : **mapped_column(Integer)**
@@ -691,7 +690,7 @@ Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité
 
   - is_active : **mapped_column(Boolean)**
 
-#### **2.4.5.2 Sous module `schemas`**
+#### **2.5.5.2 Sous module `schemas`**
 
 - `UserPrivilegeCreateModel(BaseModel)`
   - user_id : **int**
@@ -720,22 +719,24 @@ Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité
 - `UserPrivilegeFullReadModel(BaseModel)`
   - id : **int**
 
-  - user : **UserBaseModel**
+  - user : **UserInUserPrivilege**
 
   - privilege : **MetaAuthorizationBaseModel**
-
-#### **2.4.5.3. Sous module `meta_models`**
-
-- `UserInUserPrivilege(BaseModel)` :
-  - privilege : **MetaAuthorizationBaseModel**
-
   - is_active : **bool**
 
-### **2.4.6. Sous module `user_role`**
+#### **2.5.5.3. Sous module `meta_models`**
+
+- `UserPrivilegeInUser(BaseModel)` : représente le privilège et son état dans la réponse complète d'un utilisateur.
+  - privilege : **MetaAuthorizationBaseModel**
+  - is_active : **bool**
+
+`UserInUserPrivilege` est le modèle utilisateur partiel défini dans `user.schemas` et utilisé par `UserPrivilegeFullReadModel`.
+
+### **2.5.6. Sous module `user_role`**
 
 Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité UserRole .
 
-#### **2.4.6.1 Sous module `models`**
+#### **2.5.6.1 Sous module `models`**
 
 - `UserRoleModel`
   - id : **mapped_column(Integer)**
@@ -746,7 +747,7 @@ Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité
 
   - is_active : **mapped_column(Boolean)**
 
-#### **2.4.6.2 Sous module `schemas`**
+#### **2.5.6.2 Sous module `schemas`**
 
 - `UserRoleCreateModel(BaseModel)`
   - user_id : **int**
@@ -772,31 +773,31 @@ Ce sous module contient les models SQLAlchemy et classes pydantic pour l'entité
 - `UserRoleReadModel(UserRoleCreateModel)`
   - id : **int**
 
-- `UserRoleReadModel(BaseModel)`
+- `UserRoleFullReadModel(BaseModel)`
   - id : **int**
 
-  - user : **UserBaseModel**
+  - user : **UserInUserRole**
 
   - role : **MetaAuthorizationBaseModel**
 
   - is_active : **bool**
 
-#### **2.4.6.3. Sous module `meta_models`**
+#### **2.5.6.3. Sous module `meta_models`**
 
 - `UserRoleInUser(BaseModel)` :
   - role : **MetaAuthorizationBaseModel**
 
   - is_active : **bool**
 
-## **2.5. Module `middleware`**
+## **2.6. Module `middleware`**
 
 Ce module regroupe toute la gestion des middelwares .
 
-### **2.5.1. Sous module `models`**
+### **2.6.1. Sous module `models`**
 
-Ce sous module définit les modèles de Log : `LogModel` et `LogReadModel` pour la validation Pydantic
+Ce sous module définit les modèles de base `MetaLogModel` et `MetaLogReadModel`, à étendre dans le projet pour créer ses propres modèles de log.
 
-`LogModel`:
+`MetaLogModel`:
 
 **Attributs prédéfinis**:
 
@@ -814,9 +815,9 @@ Ce sous module définit les modèles de Log : `LogModel` et `LogReadModel` pour 
 
 - process_time : **mapped_column(Numeric)**
 
-- remote_adress: **mapped_column(String)**
+- remote_address: **mapped_column(String)**
 
-`LogReadModel`:
+`MetaLogReadModel`:
 
 **Attributs prédéfinis**:
 
@@ -834,33 +835,27 @@ Ce sous module définit les modèles de Log : `LogModel` et `LogReadModel` pour 
 
 - process_time : **float**
 
-- remote_adress: **str**
+- remote_address: **str**
 
-### **2.5.2 Sous module `log_middleware`**
+### **2.6.2 Sous module `log_middleware`**
 
 Ce sous module définit la classe **`LoggerMiddleware`** comme middleware de logs .
 
 - `__init__`
   - **paramètres** :
-    - LogModel
+    - `app`
+    - `middleware_helper` : **MiddlewareHelper | None**
 
-    - session_manager : **SessionManager**
+### **2.6.3. Sous module `error_middleware`**
 
-    - websocket_manager : **ConnectionManager**
-
-### **2.5.3. Sous module `error_middleware`**
-
-Ce sous module définit la classe **`ErrorMiddleware`** comme middleware de gestion d'erreur .
+Ce sous module définit la classe **`ErrorHandlingMiddleware`** comme middleware de gestion d'erreur .
 
 - `__init__`
   - **paramètres** :
-    - LogModel
+    - `app`
+    - `middleware_helper` : **MiddlewareHelper | None**
 
-    - session_manager : **SessionManager**
-
-    - websocket_manager : **ConnectionManager**
-
-### **2.5.4. Sous module `crud_middleware`**
+### **2.6.4. Sous module `crud_middleware`**
 
 ce sous module définit les methodes pour sauvegarder les logs .
 
@@ -879,9 +874,9 @@ ce sous module définit les methodes pour sauvegarder les logs .
     - **response** : Optional[Response]
 
     - **websocket_manager**: Optional[ConnectionManager]
-    - **authentication**: AuthenticationManager
+    - **authentication**: Optional[AuthenticationManager]
 
-- **paramètres**: **Response**
+- **sortie**: **Response**
 
 - **`get_response_and_process_time`** : renvoie le temps de la requete et la reponse .
   - **paramètres**:
@@ -903,11 +898,13 @@ ce sous module définit les methodes pour sauvegarder les logs .
   - `paramètres`:
     - **body** : bytes
 
-## 2.6. **Module `user`**
+`MiddlewareHelper` regroupe le modèle de log et les gestionnaires de session, WebSocket et authentification. Son constructeur accepte `LogModel`, `session_manager`, `websocket_manager` et `authentication`; si `authentication` est fourni, son gestionnaire de session est utilisé.
+
+## 2.7. **Module `user`**
 
 Ce module comporte toute la gestion des utilisateurs
 
-### **2.6.1. Sous module `model`**
+### **2.7.1. Sous module `model`**
 
 Ce sous module comporte le model `User` utilisé dans le système d'authentification.
 
@@ -925,15 +922,21 @@ Ce sous module comporte le model `User` utilisé dans le système d'authentifica
 
 - lastname : **mapped_column(String)**
 
+- firstname : **mapped_column(String)**
+
 - date_created : **mapped_column(DateTime)**
 
 - date_updated : **mapped_column(DateTime)**
+
+- date_deleted : **mapped_column(DateTime)**
+
+- is_deleted : **mapped_column(Boolean)**
 
 - is_active : **mapped_column(Boolean)**
 
 - attempt_login : **mapped_column(Integer)**
 
-- MAX_ATTEMPT_LOGIN = None ou definit dans le fichier .env
+- MAX_ATTEMPT_LOGIN = None par défaut; la configuration d'authentification peut le définir depuis `USER_MAX_ATTEMPT_LOGIN`.
 
 - PasswordHasher
 
@@ -944,7 +947,7 @@ Ce sous module comporte le model `User` utilisé dans le système d'authentifica
   - **paramètres** :
     - is_success : **bool**
 
-  - **sortie** : **bool**
+  - **sortie** : aucune; met à jour le compteur et peut désactiver l'utilisateur.
 
 - `check_password` : permet de vérifier le mot de passe.
   - **paramètres** :
@@ -956,9 +959,9 @@ Ce sous module comporte le model `User` utilisé dans le système d'authentifica
 
 - `has_role` : permet de vérifier si l'utilisateur a un role
   - **paramètres** :
-    - roles_name : **list[str]**
+    - role_name : **str**
 
-  - **sortie** : **bool**
+  - **sortie** : `True` si le rôle est présent; sinon lève l'exception de permissions insuffisantes.
 
 - `has_permission`: permet de vérifier si l'utilisateur a un privilege dans ses privileges personnels
   - **paramètres** :
@@ -970,13 +973,15 @@ Ce sous module comporte le model `User` utilisé dans le système d'authentifica
   - **paramètres** :
     - privilege_name : **str**
 
-  - **sortie** : **bool**
+  - **sortie** : `True` si le privilège est présent; sinon lève l'exception de permissions insuffisantes.
 
-### **2.6.2. Sous module `schemas`**
+### **2.7.2. Sous module `schemas`**
 
 Ce sous module rassemble les classes pydantics liées à `User` pour la validation
 
-**`Models pydantics pour la validations`** :
+**`Schémas de validation utilisateur`** :
+
+**Limitation de l'implémentation actuelle** : `UserCreateModel`, `UserPatchModel` et `UserUpdateModel` ne dérivent pas de `BaseModel`; `UserUpdateModel` ne déclare aucun champ. Ils ne constituent donc pas, dans cet état, des schémas Pydantic utilisables directement comme modèles de requête FastAPI.
 
 - `UserBaseModel(BaseModel)`
   - email : **EmailStr**
@@ -990,8 +995,7 @@ Ce sous module rassemble les classes pydantics liées à `User` pour la validati
 - `UserCreateModel`
   - password : **str**
 
-- `UserUpdateModel`
-  - password : **str**
+- `UserUpdateModel` : modèle de mise à jour déclaré sans champs dans l'implémentation actuelle.
 
 - `UserPatchModel`
   - email: **Optional[str]**
@@ -1009,21 +1013,25 @@ Ce sous module rassemble les classes pydantics liées à `User` pour la validati
 
   - date_updated : **Optional[datetime]**
 
+  - date_deleted : **Optional[datetime]**
+
+  - is_deleted : **bool**
+
   - is_active : **bool**
 
   - attempt_login : **int**
 
 - **`UserFullReadModel(UserReadModel)`**
-  - user_roles : **Optional[list[UserRoleInUser]]**
+  - user_roles : **list[UserRoleInUser]**
 
-  - user_privileges : **Optional[list[UserInUserPrivilege]]**
+  - user_privileges : **list[UserPrivilegeInUser]**
 
 - `UserRequestModel` :
   - username : **Optional[str]**
 
   - email : **Optional[str]**
 
-  - username_or_email : @property **str|None**
+  - sub : @property **str|None** (username ou email)
 
 - `UserLoginRequestModel(UserRequestModel)` :
   - password : **str**
@@ -1033,13 +1041,13 @@ Ce sous module rassemble les classes pydantics liées à `User` pour la validati
 
   - new_password : **str**
 
-## **2.7. Module `websocket`**
+## **2.8. Module `websocket`**
 
 Ce module comporte certaines classes et methodes pour interagir avec des websockets
 
-### **2.7.1. Sous module `connectionManager`**
+### **2.8.1. Sous module `connection_manager`**
 
-Contient la classe ConnectionManager pour gérer une connexion avec un websocket .
+Contient la classe `ConnectionManager` (`elrahapi.websocket.connection_manager`) pour gérer les connexions WebSocket.
 
 **methodes**:
 
@@ -1061,11 +1069,17 @@ Contient la classe ConnectionManager pour gérer une connexion avec un websocket
 
     - message : **str**
 
-### 2.8. **Module `crud`**
+Toutes les méthodes de connexion et d'envoi (`connect`, `disconnect`, `send_message`, `broadcast`) sont asynchrones et doivent être appelées avec `await`.
+
+### **2.8.2. Sous module `chat_manager`**
+
+`ChatConnectionManager` gère des salons et leurs utilisateurs. Ses opérations principales sont `create_room`, `connect`, `disconnect`, `broadcast` et `send_private_message`; les méthodes d'envoi et de connexion sont asynchrones.
+
+## **2.9. Module `crud`**
 
 Ce module comporte des classes methodes et autres utilitaires pour automatiser la création des cruds.
 
-### 2.8.1. **Sous module `crud_forgery`**
+### 2.9.1. **Sous module `crud_forgery`**
 
 Ce sous module comporte la classe CrudForgery pour générer des cruds de base .
 
@@ -1073,75 +1087,70 @@ Ce sous module comporte la classe CrudForgery pour générer des cruds de base .
 
 - **`__init__`** :
   - **paramètres** :
-
-  - session_manager : **SessionManager**
-
-  - crud_models : **CrudModels**
+    - crud_models : **CrudModels**
+    - session_manager : **SessionManager**
 
 - **`create`** :
   - **paramètres** :
-    - `create_ob`: **Type[BaseModel]** mais potentiellement **CreatePydanticModel**
+    - `session`: **ElrahSession**
+    - `create_obj`: **CreatePydanticModel**
 
   - **sortie** : **SQLAlchemyModel**
 
 - **`bulk_create`** : permet de créer plusieurs entités
   - **paramètres** :
-    - `create_ob_list`: **list[CreatePydanticModel]**
+    - `session`: **ElrahSession**
+    - `create_obj_list`: **list[CreatePydanticModel]**
 
   - **sortie** : **list[SQLAlchemyModel]**
 
 - **`count`** :
-  - **sortie** : **int**
+  - **paramètres** : `session: ElrahSession`, `with_deleted: bool | None = None`
+  - **sortie** : **CountModel**
 
 - **`read_all`** :
   - **paramètres** :
-    - `filter`: **Optional[str]**
-
-    - `value`: **Optiona[Any]**
-
-    - `second_model_filter`: **Optional[str]**
-
-    - `second_model_filter_value`: **Optional[Any]**
-
-    - `skip`: **Optional[int]**
-
-    - `limit`: **Optional[int]**
-
-    - `relation`: **Optional[Relationship]**
+    - `filters`: **dict[str, Any]**
+    - `session`: **ElrahSession**
+    - `skip`: **int | None** (défaut `0`)
+    - `limit`: **int | None**
 
   - **sortie** : **list[SQLAlchemyModel]**
 
 - **`read_one`** :
   - **paramètres** :
+    - `session` : **ElrahSession**
     - `pk` : **Any**
-
-    - `db`: **Optional[Session]** : pour utiliser la même session lors de update , patch et delete .
+    - `with_deleted`: **bool** (défaut `False`)
 
   - **sortie** : **SQLAlchemyModel**
 
 - **`update`** :
   - **paramètres** :
+    - `session`: **ElrahSession**
     - `pk`: **Any**
-
-    - `update_obj`: : **Type[BaseModel]** mais potentiellement **UpdatePydanticModel** ou **PatchPydanticModel**
-
+    - `update_obj`: **UpdatePydanticModel | PatchPydanticModel**
     - `is_full_update`: **bool** , True pour une mise à jour totale et False pour une mise à jour partielle
 
   - **sortie** : **SQLAlchemyModel**
 
 - **`delete`** :
   - **paramètres** :
+    - `session` : **ElrahSession**
     - `pk` : **Any**
 
   - **sortie** : **Reponse avec status code 204**
 
 - **`bulk_delete`** : permet de faire plusieurs suppression d'entités
   - **paramètres** :
+    - `session`: **ElrahSession**
     - `pk_list`: **BulkDeleteModel**
 
   - **sortie** : **Reponse avec status code 204**
 
-### **2.8.2 Sous module `crud_models`**
+- **`soft_delete`** et **`bulk_soft_delete`** : suppression logique individuelle ou multiple; leurs arguments sont respectivement `session`/`pk` et `session`/`pk_list`.
+
+### **2.9.2 Sous module `crud_models`**
 
 Ce sous module definit CrudModels qui définit l'ensemble des classes et informations sur une entité
 
@@ -1170,22 +1179,22 @@ Ce sous module definit CrudModels qui définit l'ensemble des classes et informa
 
 - **sortie** : **Column**
 
-### **2.8.3. `Sous module bulk_models`**
+### **2.9.3. `Sous module bulk_models`**
 
 Ce sous module définit des classes pour les opérations en masse .
 
 - **`BulkDeleteModel`** : pour la suppression multiple
   - delete_list : **list**
 
-## **2.9. Module `router`**
+## **2.10. Module `router`**
 
 Ce module comporte des classes methodes et autres utilitaires pour automatiser la création des routeurs.
 
-### **2.9.1. Sous module `route_config`**
+### **2.10.1. Sous module `route_config`**
 
-Ce sous module comporte la classe `RouteConfig` pour configurer un CustomRouterProvider et des classes utilitaires `DEFAULT_ROUTE_CONFIG` , `ResponseModelConfig` et `AuthorizationConfig` les configurations du routeur et des routes.
+Ce sous-module comporte la classe `RouteConfig`. `DefaultRouteConfig`, `ResponseModelConfig` et `AuthorizationConfig` sont définies dans `route_additional_config`.
 
-- **`DEFAULT_ROUTE_CONFIG`**
+- **`DefaultRouteConfig`**
   - `__init__` :
     - **paramètres**
       - summary : **str**
@@ -1196,7 +1205,7 @@ Ce sous module comporte la classe `RouteConfig` pour configurer un CustomRouterP
 
 - `__init__` :
   - **paramètres**:
-    - `route_name`: **str**
+    - `route_name`: **RoutesName** (`DefaultRoutesName` ou `RelationRoutesName`)
 
     - `route_path`: **Optional[str]**
 
@@ -1214,19 +1223,19 @@ Ce sous module comporte la classe `RouteConfig` pour configurer un CustomRouterP
 
     - `dependencies` : **Optional[list[Callable[...,Any]]]**
 
-    - `read_with_relations` : Optional[bool]
+    - `read_with_relations` : **Optional[bool]**
 
     - `response_model` : Optional[Any]
 
 - `get_authorizations` : retourne une liste de callable utilisable comme dépendance pour l'authorization
   - **paramètres** :
-    - authentication : **Authentication**
+    - authentication : **AuthenticationManager**
 
   - **sortie** : **list[callable]**
 
 - `validate_route_path` : permet de gérer les valeurs de route_path en fonction de route_name
   - **paramètres** :
-    - route_name : **DefaultRoutesName**
+    - route_name : **RoutesName**
 
     - route_path : **Optional[str]**
 
@@ -1236,23 +1245,23 @@ Ce sous module comporte la classe `RouteConfig` pour configurer un CustomRouterP
   - `__init__` :
     - **paramètres** :
 
-    - route_name : **DefaultRoutesName**
+    - route_name : **RoutesName**
 
-    - roles : **list[str]**
+    - roles : **Optional[list[str]]**
 
-    - privileges : **list[str]**
+    - privileges : **Optional[list[str]]**
 
 - **`ResponseModelConfig`**
   - `__init__` :
     - **paramètres** :
 
-    - route_name : **DefaultRoutesName**
+    - route_name : **RoutesName**
 
-    - read_with_relations : **bool**
+    - read_with_relations : **Optional[bool]**
 
-    - response_model : **Optional[Any]**
+    - response_model : **Optional[Type[BaseModel]]**
 
-### **2.9.2 Sous module `route_namespace`**
+### **2.10.2 Sous module `route_namespace`**
 
 Ce sous module comporte des Constantes et classes réutilisables dans le contexte du routage .
 
@@ -1268,7 +1277,7 @@ Ce sous module comporte des Constantes et classes réutilisables dans le context
 
 - **`USER_AUTH_CONFIG_ROUTES`** : **list[RouteConfig]** , contient toutes les RouteConfig définit par `USER_AUTH_CONFIG_ROUTES`
 
-### **2.9.3. Sous module `router_default_routes_name`**
+### **2.10.3. Sous module `router_routes_name`**
 
 Ce sous module définit notament des classes contenant les définitions des noms des routes
 
@@ -1276,9 +1285,9 @@ Ce sous module définit notament des classes contenant les définitions des noms
 
 - `DEFAULT_DETAIL_ROUTES_NAME` : **list** , définit les routes de detail
 
-- `DEFAULT_DETAIL_ROUTES_NAME` : **list** , définit les routes qui ne sont pas des routes de detail
+- `DEFAULT_ROUTES_NAME` : **list** , définit les noms des routes CRUD par défaut
 
-### **2.9.4. Sous module `router_provider`**
+### **2.10.4. Sous module `router_provider`**
 
 Ce sous module comporte la classe CustomRouterProvider pour configurer un routeur .
 `CustomRouterProvider`
@@ -1287,7 +1296,7 @@ Ce sous module comporte la classe CustomRouterProvider pour configurer un routeu
   - **paramètres**:
     - `prefix`: **str**
 
-    - `tags`: **list[str]**
+    - `tags`: **list[str | Enum]**
 
     - `authentication` : **Optional[AuthenticationManager]**
 
@@ -1299,7 +1308,7 @@ Ce sous module comporte la classe CustomRouterProvider pour configurer un routeu
 
     - `read_with_relations` : **bool**
 
-    - `relations` : **Optional[list[Relationship]]**
+    - `relations` : **Optional[list[BaseRelationship]]**
 
 - **`get_public_router`** : renvoie un router avec la configuration de `ROUTES_PUBLIC_CONFIG`
   - **paramètres**:
@@ -1308,7 +1317,7 @@ Ce sous module comporte la classe CustomRouterProvider pour configurer un routeu
 
   - response_model_configs: Optional[list[ResponseModelConfig]]
 
-- **`get_protected_router`** : renvoie un routeur avec la configuration de `ROUTES_PROTECTED_AUTH_CONFIG`
+- **`get_protected_router`** : renvoie un routeur avec la configuration de `ROUTES_PROTECTED_CONFIG` et exige `authentication`.
   - **paramètres**:
     - exclude_routes_name : **Optional[list[DefaultRoutesName]]**
 
@@ -1322,11 +1331,11 @@ Ce sous module comporte la classe CustomRouterProvider pour configurer un routeu
 
     - route_names : **Optional[list[DefaultRoutesName]]**
 
-    - `is_protected`: **TypeRoute** , default : `TypeRoute.PUBLIC`
+    - `is_protected`: **TypeRoute** (requis)
 
   - **sortie** : list[RouteConfig]
 
-- **`get_custom_public_router`** : retourne un routeur personnalisé
+- **`get_custom_router`** : retourne un routeur personnalisé public ou protégé via `type_route`
   - **paramètres** :
     - init_data : **Optional[list[RouteConfig]]**
 
@@ -1338,11 +1347,12 @@ Ce sous module comporte la classe CustomRouterProvider pour configurer un routeu
 
     - response_model_configs: Optional[list[ResponseModelConfig]]
 
-    - type_route : **TypeRoute**
+    - type_route : **TypeRoute** (défaut `TypeRoute.PUBLIC`)
 
   - **sortie** : **APIRouter**
 
 - **`get_mixed_router`** : renvoie un routeur avec une configuration personnalisée entre routes publiques et protégées .
+  - **Note** : une instance `authentication` est requise.
   - **paramètres**:
     - init_data: **Optional[list[RouteConfig]]**
 
@@ -1364,7 +1374,7 @@ Ce sous module comporte la classe CustomRouterProvider pour configurer un routeu
 
     - response_model_configs: Optional[list[ResponseModelConfig]]
 
-### **2.9.5. Sous module `router_crud`**
+### **2.10.5. Sous module `router_crud`**
 
 Ce sous module comporte certaines fonctions utilisées dans le cadre du routage .
 
@@ -1380,13 +1390,11 @@ Ce sous module comporte certaines fonctions utilisées dans le cadre du routage 
   - **paramètres:**
     - route_name : **DefaultRoutesName**
 
-    - type_route : **Optional[TypeRoute]= TypeRoute.PROTECTED**
-
-    - exclude_routes_name : **Optional[list[DefaultRoutesName]]**
+    - type_route : **Optional[TypeRoute]** (défaut `TypeRoute.PUBLIC`)
 
   - **sortie** : **RouteConfig**
 
-- `initialize_dependencies` : permet d'initialiser les dépendances à passer à une route .
+- `initialize_dependecies` : permet d'initialiser les dépendances à passer à une route (orthographe du nom de fonction dans l'API actuelle).
   - **paramètres:**
     - config : **RouteConfig**
 
@@ -1431,54 +1439,31 @@ Ce sous module comporte certaines fonctions utilisées dans le cadre du routage 
   - **sortie** : **list[RouteConfig]**
 
 - `set_response_models` : permet de préparer les configurations de routage en ajoutant les models de reponses specifiques.
+
   - **paramètres:**
     - routes_config : **list[RouteConfig]**
 
-    - response_model_configs : **list[ResponseModelConfig]**
+    - response_model_configs : **list[ResponseModelConfig] | None**
+
+    - read_with_relations : **bool**
+
+    - ReadPydanticModel : **Type[BaseModel] | None**
+
+    - FullReadPydanticModel : **Type[BaseModel] | None**
 
   - **sortie** : **list[RouteConfig]**
 
-- `set_response_model` : permet d'ajouter un model de reponse à une route .
-  - **paramètres:**
-    - ReadPydanticModel: **Type[BaseModel]**
+### **2.10.6. Sous module `relationship`**
 
-    - FullReadPydanticModel:**Type[BaseModel]**
+Il n'existe pas de classe générique `Relationship`. Les classes concrètes sont `OneToOneRelationship`, `OneToManyRelationship`, `ManyToOneRelationship`, `ManyToManyClassRelationship` et `ManyToManyTableRelationship`; elles héritent de `BaseRelationship`.
 
-    - route_config: **RouteConfig**
+Le constructeur commun reçoit `relationship_name`, `second_entity_crud` et, facultativement, les configurations `relations_routes_configs`, `relations_authorizations_configs`, `relations_responses_model_configs`, `default_public_relation_routes_name` et `default_protected_relation_routes_name`. Chaque classe limite les opérations activables via son attribut `RELATION_RULES`.
 
-    - read_with_relations:**bool**
-
-  - **sortie** : **Type[BaseModel]**
-
-### **2.9.6. Sous module `relationship`**
-
-Ce sous module définit `Relationship` une classe pour permettre de retourner des données en effectuant des jointures .
-
-- `__init__`
-  - **paramètres**
-    - relationship_name : **str**
-
-    - relationship_crud_models : **CrudModels**
-
-    - joined_entity_crud_models : **CrudModels**
-
-    - relationship_key1_name : **str**
-
-    - relationship_key2_name : **str**
-
-    - joined_model_key_name : **str**
-
-- `get_relationship_key1`
-
-- `get_relationship_key2`
-
-- `get_second_model_key`
-
-#### 2.10. Module `security`
+## 2.11. Module `security`
 
 Ce module définit la gestion de la sécurité .
 
-##### 2.10.1 Sous module `secret`
+### 2.11.1 Sous module `secret`
 
 Ce sous module définit des utilitaires pour la sécurité
 
@@ -1492,31 +1477,34 @@ Ce sous module définit des utilitaires pour la sécurité
 
     - algorithm : **Optional[str]**
 
-#### 2.10. Module `session`
+  - **sortie** : tuple `(algorithm, secret_key)`. Sans arguments, un algorithme autorisé et une clé aléatoires sont choisis; une clé fournie exige aussi un algorithme.
+
+## 2.12. Module `session`
 
 Ce module définit des classes utilitaires pour la gestion des sessions
 
-##### 2.10.1 Sous module `session_manager`
+### 2.12.1 Sous module `session_manager`
 
 Ce sous module définit la classe SessionManager pour gérer les sessions
 
 - `attributs` :
-  - `session_manager` : **sessionmaker[Session]** , le générateur de session
+  - `session_maker` : générateur de sessions exposé par `SyncSessionManager` ou `AsyncSessionManager`
 
 - `méthodes` :
   - `yield_session` : renvoie une session
-    - sortie : `Session`
+    - sortie : session SQLAlchemy synchrone ou asynchrone selon le gestionnaire
 
-#### 2.11. Module `elrahsettings`
+## 2.13. Module `elrahsettings`
 
 Un module qui definit une classe pour les variables d'environnements et autres configurations
 
-##### 2.11.1 Sous Module `models`
+### 2.13.1 Sous Module `models`
 
 - `attributs` :
   - `project_name`:str
-  - `databse`:str
-  - `env` : str
+  - `database`:str
+  - `environment` : str
+  - `host` : str
   - `database_username`:str
   - `database_password`: SecretStr
   - `database_connector`: str
@@ -1536,13 +1524,14 @@ Un module qui definit une classe pour les variables d'environnements et autres c
   - `seeders_logs`: str
   - `issuer`: str
   - `audience`: str
-  - `redis_url` : str
+  - `redis_url` : str | None
+  - `debug` : propriété calculée : True lorsque `environment == "development"`
 
-#### 2.12. Module `testclass`
+## 2.14. Module `testclass`
 
 Un module qui definit une classe les tests
 
-##### 2.12.1 Sous Module `elrahtest`
+### 2.14.1 Sous Module `elrahtest`
 
 Une classe avec des méthodes de classe pour les tests.
 
@@ -1553,27 +1542,25 @@ Une classe avec des méthodes de classe pour les tests.
 
 **note** : on parle des dates (date_created , date_update et date_deleted)
 
-#### 2.13. Module `database`
+## 2.15. Module `database`
 
 Ce module comporte des classes et utilitaire pour la gestion de base données et de sessions.
 
-##### 2.13.1. Sous Module `database_manager`
+### 2.15.1. Sous Module `database_manager`
 
 La classe principale pour la gestion de la base de données `DatabaseManager`
 
-- `__init__.py` :
+- `__init__` :
   - paramètres :
     - settings: **ElrahSettings**
 
 - `create_session_manager` : crée un gestionnaire de session
 
-- `drop_tables` : supprime les tables de la bd
+- `drop_tables(target_metadata)` : supprime les tables de la bd
 
-- `create_tables` : crée les tables de la base de données
-
-- `create_sync_db` : crée une base de donnée en environnement synchrone
-
-- `create_async_db` : crée une base de donnée en environnement asynchrone
+- `create_tables(target_metadata)` : crée les tables de la base de données
+- `create_async_tables(target_metadata)` : crée les tables dans un environnement asynchrone
+- `create_target_metadata(bases)` : rassemble les métadonnées des bases déclaratives
 
 Attributs :
 
@@ -1581,34 +1568,39 @@ Attributs :
 - database_url : str
 - sqlalchemy_url : str (database_url+database_name)
 - engine : Engine
-- AsyncEngine : Engine
+- async_engine : AsyncEngine
+- `create_session_manager()` choisit `SyncSessionManager` ou `AsyncSessionManager` selon `is_async_env`.
 
-##### 2.13.2. Sous Module `session_manager`
+### 2.15.2. Sous Module `session_manager`
 
 Ce sous module comporte les gestionnaires de session
 
-###### 2.13.2.1. `UnitOfSession`
+#### 2.15.2.1. `UnitOfSession`
 
 une classe pour encapsuler les transactions d'une session.
 
 - méthodes :
-  - **aenter**
-  - **aexit** : (self,exc_type,exc,tb)
+  - `__aenter__`
+  - `__aexit__` : commit si aucune exception, sinon rollback; ferme ensuite la session.
 
 - attributs :
-  - session_manager:SessionManager
+  - session_manager: **SessionManager**
   - session : ElrahSession
 
-###### 2.13.2.2. `SessionManager`
+#### 2.15.2.2. `SessionManager`
 
 une classe abstraite pour gérer les sessions
 
 - méthodes :
-  - `__init__.py`
+  - `__init__`
 
   - `rollback_session`: rollback une session.
 
 - `close_session` : ferme une session
+
+- `commit_session` : valide la session
+
+- `execute_session` : exécute une requête avec le gestionnaire adapté au type de session
 
 - `refresh_object` : rafraichit un objet
 
@@ -1622,25 +1614,27 @@ une classe abstraite pour gérer les sessions
 
 - `yield_session` : génère une session
 
-###### 2.13.2.3. `SyncSessionManager`
+Les implémentations sync et async exposent `session_maker` et adaptent ces opérations au type de session.
+
+#### 2.15.2.3. `SyncSessionManager`
 
 Herite de SessionManager
 
-- `__init__.py` : (self, session_maker: sessionmaker[Session])
+- `__init__` : (self, session_maker: sessionmaker[Session])
 
-###### 2.13.2.4. `AsyncSessionManager`
+#### 2.15.2.4. `AsyncSessionManager`
 
 Herite de SessionManager
 
-- `__init__.py` : (self, session_maker: async_sessionmaker[AsyncSession])
+- `__init__` : (self, session_maker: async_sessionmaker[AsyncSession])
 
-##### 2.13.3 Sous Module `seed_manager`
+### 2.15.3 Sous Module `seed_manager`
 
 Les classes pour la gestion des seeds
 
 **Seed**
 
-- `__init__.py` :
+- `__init__` :
   - paramètres :
     - crud_forgery : **CrudForgery**
     - data: **list[BaseModel]**
@@ -1660,7 +1654,7 @@ Les classes pour la gestion des seeds
 **SeedManager**
 Le gestionnaire de seed
 
-- `__init__.py` :
+- `__init__` :
   - paramètres :
     - seeds_dict : **dict[str, Seed]**
     - session_manager: **SessionManager**
@@ -1672,3 +1666,5 @@ Le gestionnaire de seed
 - `run`: démarre un seeder avec une directive d'action.
 
 - `run_seed_manager` : démarre les seeders
+
+L'ordre d'exécution de `SeedManager` suit l'ordre d'insertion des valeurs dans `seeds_dict`; le rollback parcourt ces mêmes seeders dans l'ordre inverse.

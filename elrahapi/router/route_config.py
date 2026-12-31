@@ -1,4 +1,4 @@
-from typing import Any, Callable, Type
+from typing import Any
 
 from elrahapi.authentication.authentication_manager import AuthenticationManager
 from elrahapi.router.route_additional_config import (
@@ -81,10 +81,10 @@ class RouteConfig:
         self,
         response_model_config: ResponseModelConfig | None,
         read_with_relations: bool,
-        ReadPydanticModel: Type[BaseModel] | None = None,
-        FullReadPydanticModel: Type[BaseModel] | None = None,
+        ReadPydanticModel: type[BaseModel] | None = None,
+        FullReadPydanticModel: type[BaseModel] | None = None,
     ):
-        response_model: Type[BaseModel] | None = None
+        response_model: type[BaseModel] | None = None
         if response_model_config is None:
             if self.response_model is None:
                 if self.read_with_relations:
@@ -97,10 +97,10 @@ class RouteConfig:
         else:
             self.read_with_relations = response_model_config.read_with_relations
             if response_model_config.response_model:
-                self.response_model = response_model_config.response_model
+                response_model = response_model_config.response_model
             else:
                 if FullReadPydanticModel is None:
-                    self.response_model = ReadPydanticModel
+                    response_model = ReadPydanticModel
                 else:
                     self.read_with_relations = (
                         self.read_with_relations

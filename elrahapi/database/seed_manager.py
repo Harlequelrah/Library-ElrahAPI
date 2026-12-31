@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from elrahapi.crud.crud_forgery import CrudForgery
 import asyncio
 import re
+from colorama import Fore
 from elrahapi.crud.bulk_models import BulkDeleteModel
 from logging import Logger
 
@@ -65,16 +66,19 @@ class Seed:
         else:
             print("Unknow action :", action)
 
-    def run_seed(self, argv: list[str], session: ElrahSession):
-        if len(argv) > 1:
-            action = argv[1]
+    def run_seed(self, argv: list[str], session: ElrahSession | None = None):
+        if session is None:
+            print(Fore.RED + "no session provided")
+        else:
+            if len(argv) > 1:
+                action = argv[1]
+            else:
+                action = "up"
             try:
                 loop = asyncio.get_running_loop()
                 loop.create_task(self.start(action, session))
             except RuntimeError:
                 asyncio.run(self.start(action, session))
-        else:
-            print("No action provided, defaulting to 'up'")
 
 
 class SeedManager:
@@ -100,7 +104,7 @@ class SeedManager:
     async def run(self, action: bool, seeds_name: list[str] | None = None):
         session = self.session_manager.get_session()
         if not session:
-            raise ValueError("session is not define")
+            raise ValueError("session is not defined")
         try:
             seeds = (
                 list(self.seeds_dict.values())

@@ -20,7 +20,7 @@ Pour initialiser un projet , vous avez la commande :
    elrahapi startproject myproject
 ```
 
-**note** : Vous pouvez ajouter les arguments suivant à votre commande --tests , --logger , --auth , --seeders. Consulter la documentation pour en savoir plus.
+**Note** : Vous pouvez ajouter `--tests`, `--logger`, `--auth` et `--seeders`. Les fichiers logger et les seeders par défaut dépendent de la configuration d'authentification; utilisez `--auth` avec `--logger` ou `--seeders`.
 
 
 
@@ -179,9 +179,7 @@ On dispose d'une multitude de routes génériques parmis lesquelles les `Default
 
 - `DefaultRoutesName.CREATE` : Cette route sert à la création d'une instance de l'entité .
 
-- `DefaultRoutesName.DELETE` : Cette route sert à la suppression définitive d'une instance de l'entité.
-
-- `DefaultRoutesName.SOFT_DELETE` : Cette route sert à la suppression logique d'une instance de l'entité.
+- `DefaultRoutesName.DELETE` : Cette route sert à supprimer une instance. Le paramètre `soft_delete=true` permet d'utiliser la suppression logique.
 
 - `DefaultRoutesName.UPDATE` : Cette route sert à la mise à jour totale d'une instance de l'entité.
 
@@ -189,9 +187,7 @@ On dispose d'une multitude de routes génériques parmis lesquelles les `Default
 
 - `DefaultRoutesName.BULK_CREATE` : Cette route sert à la création multiple d'instances de l'entité .
 
-- `DefaultRoutesName.BULK_DELETE` : Cette route sert à la suppression définitive multiple d'instances de l'entité .
-
-- `DefaultRoutesName.BULK_SOFT_DELETE` : Cette route sert à la suppression logique multiple d'instances de l'entité .
+- `DefaultRoutesName.BULK_DELETE` : Cette route sert à supprimer plusieurs instances. Le paramètre `soft_delete=true` permet la suppression logique multiple.
 
 - `DefaultRoutesName.TOKEN_URL` : Cette route sert à l'authentification sur le swagger .
 
@@ -201,7 +197,7 @@ On dispose d'une multitude de routes génériques parmis lesquelles les `Default
 
 - `DefaultRoutesName.CHANGE_PASSWORD` : Cette route permet à un utilisateur de modifier son mot de passe .
 
-- `DefaultRoutesName.CHANGE_PASSWORD` : Cette route permet d'activer ou de désactiver un utilisateur .
+- `DefaultRoutesName.CHANGE_USER_STATE` : Cette route permet d'activer ou de désactiver un utilisateur .
 
 #### **6.3.1.** `RelationRoutesName `
 
@@ -219,13 +215,11 @@ On dispose d'une multitude de routes génériques parmis lesquelles les `Default
 
 - `RelationRoutesName.CREATE_BY_RELATION` : cette route permet la création d'une instance d'une autre entité à partir de sa relation avec l'entité .
 
-- `RelationRoutesName.DELETE_BY_RELATION` : cette route permet la suppression définitive d'une instance d'une autre entité à partir de sa relation avec l'entité .
+- `RelationRoutesName.DELETE_BY_RELATION` : cette route permet de supprimer l'entité liée. La suppression logique dépend du type de relation et de son implémentation.
 
-- `RelationRoutesName.SOFT_DELETE_BY_RELATION` : cette route permet la suppression logique d'une instance d'une autre entité à partir de sa relation avec l'entité .
+- `RelationRoutesName.UPDATE_BY_RELATION` : cette route permet la mise à jour totale d'une instance d'une autre entité à partir de sa relation avec l'entité .
 
-- `RelationRoutesName.UPDATE` : cette route permet la mise à jour totale d'une instance d'une autre entité à partir de sa relation avec l'entité .
-
-- `RelationRoutesName.PATCH` : cette route permet la mise à jour partielle d'une instance d'une autre entité à partir de sa relation avec l'entité .
+- `RelationRoutesName.PATCH_BY_RELATION` : cette route permet la mise à jour partielle d'une instance d'une autre entité à partir de sa relation avec l'entité .
 
 ### **6.4.** `Configurer le fournisseur de routage de l'application`
 
@@ -236,10 +230,10 @@ Configurer le CustomRouterProvider dans router.py
 Il faut au préalable s'assurer importer le crud depuis `myapp/cruds`
 
 ```python
-   router_provider = CustomRouterProvider(
+router_provider = CustomRouterProvider(
     prefix="/items",
     tags=["item"],
-    crud=myapp_crud
+    crud=myapp_crud,
 )
 ```
 
@@ -250,25 +244,25 @@ Pour utiliser les méthodes qui peuvent prendre en compte des routes protégées
 **exemple**:
 
 ```python
-   router_provider = CustomRouterProvider(
+router_provider = CustomRouterProvider(
     prefix="/items",
     tags=["item"],
     crud=myapp_crud,
-    authentication = authentication,
-    roles = ["ADMIN"]
+    authentication=authentication,
+    roles=["ADMIN"],
 )
 ```
 
 ```python
-   router_provider = CustomRouterProvider(
+router_provider = CustomRouterProvider(
     prefix="/items",
     tags=["item"],
     crud=myapp_crud,
-    authentication = authentication,
-    privileges = [
-    "CAN_CREATE_BOOK",
-    "CAN_DELETE_CATEGORY"
-    ]
+    authentication=authentication,
+    privileges=[
+        "CAN_CREATE_BOOK",
+        "CAN_DELETE_CATEGORY",
+    ],
 )
 ```
 
@@ -277,28 +271,28 @@ Pour utiliser les méthodes qui peuvent prendre en compte des routes protégées
 La configuration des relations se fait par le paramètre `read_with_relations` par défaut à False qui détermine si les models de réponses doivent inclure ou non les relations c'est à dire si `EntityReadModel` sera utilisé ou `EntityFullReadModel`
 
 ```python
-   router_provider = CustomRouterProvider(
+router_provider = CustomRouterProvider(
     prefix="/items",
     tags=["item"],
     crud=myapp_crud,
-    read_with_relations = True
+    read_with_relations=True,
 )
 ```
 
 #### **6.4.4** `Configuration des relations`
 
-Cette configuration se fait par le paramètre `relations` qui définit une liste d'instance de `Relationship`.
+Cette configuration se fait par le paramètre `relations`, une liste d'instances des classes concrètes de relation (`OneToOneRelationship`, `OneToManyRelationship`, `ManyToOneRelationship`, `ManyToManyClassRelationship` ou `ManyToManyTableRelationship`).
 
 **`exemple`** :
 
 ```python
-   router_provider = CustomRouterProvider(
+router_provider = CustomRouterProvider(
     prefix="/items",
     tags=["item"],
     crud=myapp_crud,
     relations=[
-    user_role_relation,
-    post_relation
+        user_role_relation,
+        post_relation,
     ],
 )
 ```
@@ -373,7 +367,6 @@ task_assign_user_relation =       ManyToManyTableRelationship(
         RelationRoutesName.CREATE_BY_RELATION,
         RelationRoutesName.UPDATE_BY_RELATION,
         RelationRoutesName.PATCH_BY_RELATION,
-        RelationRoutesName.SOFT_DELETE_BY_RELATION,
         RelationRoutesName.DELETE_BY_RELATION,
     ]
 ```
@@ -411,7 +404,6 @@ user_task_relation = OneToManyRelationship(
     second_entity_crud=task_crud,
     default_public_relation_routes_name=OneToManyRelationship.RELATION_RULES,
 )
-)
 ```
 
 ##### **6.4.4.5** `ManyToOneRelationship`: Relation plusieurs à un
@@ -442,24 +434,24 @@ Les possibilités de configuration d'un routeur :
 - **`Créér des configurations de routes`**
 
 ```python
-  custom_init_data: list[RouteConfig] = [
+custom_init_data: list[RouteConfig] = [
     RouteConfig(
-      route_name=DefaultRoutesName.CREATE,
-      is_activated=True,
-      read_with_relations = False
-     ),
+        route_name=DefaultRoutesName.CREATE,
+        is_activated=True,
+        read_with_relations=False,
+    ),
     RouteConfig(
-      route_name=DefaultRoutesName.READ_ONE,
-      is_activated=True,
-      roles= ["SECRETARY"],
-      is_protected=True
-     ),
+        route_name=DefaultRoutesName.READ_ONE,
+        is_activated=True,
+        roles=["SECRETARY"],
+        is_protected=True,
+    ),
     RouteConfig(
-      route_name=DefaultRoutesName.READ_ALL,
-      is_activated=True,
-      privileges=["CAN_CREATE_MEET"],
-      is_protected=True
-     ),
+        route_name=DefaultRoutesName.READ_ALL,
+        is_activated=True,
+        privileges=["CAN_CREATE_MEET"],
+        is_protected=True,
+    ),
     RouteConfig(route_name=DefaultRoutesName.UPDATE, is_activated=True),
     RouteConfig(route_name=DefaultRoutesName.DELETE, is_activated=True),
 ]
@@ -467,23 +459,14 @@ Les possibilités de configuration d'un routeur :
 
 - **`Création des configurations de routes de relation`**
 
-```python
-user_relation: Relationship = Relationship(
-    relationship_name="user",
-    second_entity_crud=user_crud,
-    type_relation=TypeRelation.MANY_TO_ONE,
-    default_public_relation_routes_name=[
-    RouteConfig(route_name=RelationRoutesName.UPDATE_BY_RELATION, is_activated=True)
-    ],
-)
-```
+Les relations s'instancient avec une classe concrète (`OneToOneRelationship`, `OneToManyRelationship`, `ManyToOneRelationship`, `ManyToManyClassRelationship` ou `ManyToManyTableRelationship`). Il n'existe pas de classe générique `Relationship`; les routes configurables dépendent de `RELATION_RULES` de chaque classe.
 
 - **`Création des configurations d'authorizations de routes`**
 
 ```python
   custom_authorizations : list[AuthorizationConfig] = [
   AuthorizationConfig(route_name=DefaultRoutesName.DELETE,roles=["ADMIN","MANAGER"]),
-  AuthorizationConfig(route_name=DefaultRoutesName.UPDATE,privileges=["CAN_UPDATE_ENTITY"]
+  AuthorizationConfig(route_name=DefaultRoutesName.UPDATE,privileges=["CAN_UPDATE_ENTITY"])
   ]
 ```
 
@@ -492,7 +475,7 @@ user_relation: Relationship = Relationship(
 ```python
   custom_response_models : list[ResponseModelConfig] = [
   ResponseModelConfig(route_name=DefaultRoutesName.READ_ONE,response_model=MyModel),
-  ResponseModelConfig(route_name=DefaultRoutesName.READ_ALL,read_with_relations=True
+  ResponseModelConfig(route_name=DefaultRoutesName.READ_ALL,read_with_relations=True)
   ]
 ```
 
@@ -561,12 +544,12 @@ app.include_router(app_myapp)
 from elrahapi.middleware.log_middleware import LoggerMiddleware
 from elrahapi.middleware.error_middleware import ErrorHandlingMiddleware
 from elrahapi.middleware.middleware_helper import MiddlewareHelper
-from app.settings.logger.router import app_logger
+from app.settings.logger.router import logger_router
 from app.settings.logger.model import LogModel
 from app.settings.config.database_config import session_manager
 
 app = FastAPI()
-app.include_router(app_logger)
+app.include_router(logger_router)
 middleware_helper = MiddlewareHelper(LogModel=LogModel,
 session_manager= session_manager,
 authentication=authentication)
@@ -633,9 +616,15 @@ elrahapi run_seed_manager up
 
 la variable `seeds_dict` est un dictionnaire qui contient les seeders et leurs noms.
 
-On peut toutes fois remplir `seeds_name` avec des noms de seeders pour en exécuter que ceux là .
+On peut toutefois remplir `seeds_name` avec des noms de seeders pour n'en exécuter que certains.
 
-En mode up les seeders sont exécutés dans l'ordre de leur nom dans le dictionnaire `seeds_dict` et dans l'ordre inverse en mode down .
+En mode `up`, les seeders suivent l'ordre d'insertion dans `seeds_dict`; en mode `down`, cet ordre est inversé.
+
+Pour annuler les seeders :
+
+```cmd
+elrahapi run_seed_manager down
+```
 
 ### **9.3.** `Seeder des privlièges`
 
@@ -661,7 +650,7 @@ entities_data =  get_entities_all_privilege_data(entities_names=entities_name)
 data.extend(entities_data)
 ```
 
-## **10.** `Utilisation de  ConnectionManager et de ChatManager`
+## **10.** `Utilisation de ConnectionManager et de ChatConnectionManager`
 
 La classe ConnectionManager permet de gérer les websockets de façon basique .
 Exemple :
@@ -669,7 +658,7 @@ Exemple :
 Il est aussi possible d'ajouter un objet de type ConnectionManager aux middlewares pour notifier les erreurs dans le projet
 
 ```python
-from elrahapi.websocket.connectionManager import ConnectionManager
+from elrahapi.websocket.connection_manager import ConnectionManager
 from fastapi import (
     FastAPI,
     WebSocketDisconnect,
@@ -689,12 +678,15 @@ async def websocket_notification(websocket: WebSocket):
         await websocket_manager.disconnect(websocket)
 ```
 
-La classe ChatManager permet une gestion plus poussé des websockets avec utilisations des rooms et des sub.
+La classe `ChatConnectionManager` permet une gestion des WebSockets avec salons et identifiants d'utilisateurs (`sub`).
 
 **`exemple`** :
 
 ```python
+from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from elrahapi.websocket.chat_manager import ChatConnectionManager
 
+app = FastAPI()
 chat_manager = ChatConnectionManager()
 @app.websocket("/ws/room/{room_name}")
 async def chat_websocket(websocket:WebSocket,room_name:str,sub:str=Query(...)):
@@ -705,7 +697,7 @@ async def chat_websocket(websocket:WebSocket,room_name:str,sub:str=Query(...)):
             data= await websocket.receive_text()
             await chat_manager.broadcast(room_name=room_name,message=f"{sub} a dit : {data}")
     except WebSocketDisconnect:
-        sub = await chat_manager.disconnect(websocket=websocket,room_name=room_name)
+        await chat_manager.disconnect(websocket=websocket,room_name=room_name)
 ```
 
 **`Note:`** : Pour en savoir plus , vous pouvez consulter : `https://github.com/Harlequelrah/learning_websocket`
@@ -713,27 +705,34 @@ async def chat_websocket(websocket:WebSocket,room_name:str,sub:str=Query(...)):
 ## **11.** `Utilisation du module otp_setup` :
 
 Module pour gérer l'authentification par otp.
-Dans `otp_setup/schemas` vous disposez d'un schéma `OTPVerification` pour retourner l'OTP et le token temporaire .
+Dans `otp_setup/schemas`, `OTPVerification` décrit les données reçues lors d'une vérification (`otp` et `temp_token`).
 Dans le sous module `otp_setup/otp_auth` vous disposez de `OTPAuthManager` qui hérite de `AuthenticationManager` et `OTPAuthRouterProvider` qui hérite de `AuthenticationRouterProvider`.
 
-`SMTP_EMAIL` correspond à l'email à utiliser pour expédier les emails , `SMTP_PASSWORD` un mot de passe d'application et `OTP_EXPIRE_TIME` à la durée de validité de l'OTP en milliseconde.
+`SMTP_EMAIL` correspond à l'email à utiliser pour expédier les emails, `SMTP_PASSWORD` à un mot de passe d'application, `REDIS_URL` à la connexion Redis et `OTP_EXPIRE_TIME` à la durée de validité de l'OTP en millisecondes. L'implémentation actuelle utilise SMTP SSL Gmail (`smtp.gmail.com:465`).
+
+`OTPAuthRouterProvider` fournit `POST /auth/login` pour émettre l'OTP et renvoyer `full_temp_token`. Le routeur a déjà le préfixe `/auth`; la bibliothèque ne fournit pas de route de vérification. L'application doit la créer et envoyer la valeur `full_temp_token` dans le champ `temp_token` attendu par `OTPVerification`.
 
 **exemple**
 
 ```python
-from elrahapi.otp_setup import OTPAuthManager,OTPAuthRouterProvider
+from elrahapi.otp_setup.otp_auth import OTPAuthManager, OTPAuthRouterProvider
 from redis import Redis
+from app.settings.config.auth_config import auth_handler
 from app.settings.config.database_config import session_manager
+from app.settings.auth.cruds import user_crud_models
 from app.settings.config.env_config import settings
-r= Redis.from_url(settings.redis_url, decode_responses=True)
-authentication = OTPAuthManager(
-    settings=settings
+
+redis_client = Redis.from_url(settings.redis_url, decode_responses=True)
+otp_authentication = OTPAuthManager(
     session_manager=session_manager,
-    redis=r,
+    authentication_models=user_crud_models,
+    redis=redis_client,
+    auth_handler=auth_handler,
 )
-authentication_router_provider = AuthenticationRouterProvider(
-    authentication=authentication,
-)
+authentication_router = OTPAuthRouterProvider(
+    otp_authentication=otp_authentication,
+).get_auth_router()
+app.include_router(authentication_router)
 ```
 
 ## **12.** `Utilisation de certaines fonctions utiles` :
@@ -741,7 +740,7 @@ authentication_router_provider = AuthenticationRouterProvider(
 - `raise_custom_http_exception` : permet de lever un CustomHttpException
 
 ```python
-  from elrahapi.exception.exception_utils import raise_custom_http_exception
+  from elrahapi.exception.exceptions_utils import raise_custom_http_exception
   from fastapi import status
   raise_custom_http_exception(
   status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -760,11 +759,11 @@ authentication_router_provider = AuthenticationRouterProvider(
 - `update_entity` : permet de mettre à jour un objet sqlalchemy
 
 ```python
-  from elrahapi.utility.utils import update_entity
-        existing_plant = update_entity(
-            existing_entity=existing_plant,
-            update_entity=plant_update_obj
-        )
+from elrahapi.utility.utils import update_entity
+existing_plant = update_entity(
+    existing_entity=existing_plant,
+    update_entity=plant_update_obj,
+)
 ```
 
 ## **13.** `Patterns ` :
@@ -793,7 +792,7 @@ Vous pouve générer une clé pour coder vos tokens JWT comme suit :
 elrahapi generate_secret_key
 ```
 
-**Note** : par défaut l'algorithme est HS256
+**Note** : cette commande met à jour `SECRET_KEY` et `ALGORITHM` dans le `.env` du dossier courant. Par défaut, l'algorithme est `HS256`.
 
 ```cmd
 elrahapi generate_secret_key HS512

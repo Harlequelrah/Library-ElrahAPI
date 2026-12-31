@@ -6,7 +6,7 @@ from app.settings.database.seeders.role_privilege_seed import role_privilege_see
 from app.settings.database.seeders.role_seed import role_seed
 from app.settings.database.seeders.user_privilege_seed import user_privilege_seed
 from app.settings.database.seeders.user_role_seed import user_role_seed
-from app.settings.database.seeders.user_seed import LogModel, user_seed
+from app.settings.database.seeders.user_seed import  user_seed
 from elrahapi.database.seed_manager import SeedManager
 
 seeds_dict = {

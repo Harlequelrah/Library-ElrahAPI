@@ -1,6 +1,10 @@
 from abc import ABC
 from fastapi import Depends, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer, OAuth2PasswordBearer
+from fastapi.security import (
+    HTTPAuthorizationCredentials,
+    HTTPBearer,
+    OAuth2PasswordBearer,
+)
 from jose import ExpiredSignatureError, jwt, JWTError
 
 from elrahapi.elrahsettings.models import ElrahSettings
@@ -16,7 +20,14 @@ class AuthHandler(ABC):
             self.__settings.secret_key.get_secret_value(),
             self.__settings.algorithm,
         )
-        self.get_access_token = None
+
+    @property
+    def security(self):
+        return None
+
+    @property
+    def get_access_token(self):
+        return None
 
     @property
     def settings(self):

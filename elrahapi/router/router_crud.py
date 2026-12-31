@@ -1,3 +1,4 @@
+from copy import deepcopy
 from typing import Type
 
 from elrahapi.authentication.authentication_manager import AuthenticationManager
@@ -24,22 +25,19 @@ from fastapi import Depends
 
 def exclude_route(
     routes: list[RouteConfig],
-    exclude_routes_name: (
-        list[DefaultRoutesName] | list[RelationRoutesName] | None
-    ) = None,
+    exclude_routes_name: list[DefaultRoutesName] | list[RelationRoutesName],
 ):
     init_data: list[RouteConfig] = []
-    if exclude_routes_name:
-        for route in routes:
-            if route.route_name not in exclude_routes_name and route.is_activated:
-                init_data.append(route)
-    return init_data if init_data else routes
+    for route in routes:
+        if route.route_name not in exclude_routes_name and route.is_activated:
+            init_data.append(route)
+    return init_data
 
 
 def get_single_route(
     route_name: DefaultRoutesName, type_route: TypeRoute | None = TypeRoute.PUBLIC
 ) -> RouteConfig:
-    config: DefaultRouteConfig|None = DEFAULT_ROUTES_CONFIGS.get(route_name)
+    config: DefaultRouteConfig | None = DEFAULT_ROUTES_CONFIGS.get(route_name)
     if config:
         return RouteConfig(
             route_name=route_name,
@@ -54,9 +52,9 @@ def get_single_route(
 
 def initialize_dependecies(
     config: RouteConfig,
-    authentication: AuthenticationManager|None = None,
-    roles: list[str]|None = None,
-    privileges: list[str] |None = None,
+    authentication: AuthenticationManager | None = None,
+    roles: list[str] | None = None,
+    privileges: list[str] | None = None,
 ):
     if not authentication:
         return []
@@ -143,7 +141,11 @@ def format_init_data(
 ):
     formatted_data: list[RouteConfig] = []
     if exclude_routes_name is not None:
+        # exclude_routes_name = exclude_routes_name or []
         formatted_data = exclude_route(init_data, exclude_routes_name)
+    else:
+        formatted_data = deepcopy(init_data)
+
     formatted_data = (
         formatted_data
         if authorizations is None

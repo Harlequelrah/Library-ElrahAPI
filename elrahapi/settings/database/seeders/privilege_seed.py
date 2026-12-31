@@ -40,4 +40,3 @@ privilege_seed = Seed(
 if __name__ == "__main__":
     session = session_manager.get_session()
     privilege_seed.run_seed(sys.argv, session)
-    privilege_seed.run_seed(sys.argv, session)

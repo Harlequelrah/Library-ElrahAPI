@@ -21,7 +21,7 @@ class AuthenticationRouterProvider:
     def __init__(
         self,
         authentication: AuthenticationManager,
-        read_with_relations: bool | None = False,
+        read_with_relations: bool  = False,
         roles: list[str] | None = None,
         privileges: list[str] | None = None,
     ):
@@ -103,7 +103,7 @@ class AuthenticationRouterProvider:
                     name=f"{config.route_name}_auth",
                 )
                 async def read_current_user(
-                    current_user_sub=Depends(self.authentication.get_current_user_sub),
+                    current_user_sub=Depends(self.authentication.auth_handler.get_current_user_sub),
                     session: ElrahSession = Depends(self.session_manager.yield_session),
                 ):
                     current_user = await self.authentication.get_user_by_sub(
@@ -112,7 +112,7 @@ class AuthenticationRouterProvider:
                     return current_user
 
             if config.route_name == DefaultRoutesName.TOKEN_URL and isinstance(
-                self.authentication.security, OAuth2PasswordBearer
+                self.authentication.auth_handler.security, OAuth2PasswordBearer
             ):
 
                 @self.router.post(

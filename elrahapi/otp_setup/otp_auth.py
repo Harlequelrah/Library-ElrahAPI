@@ -1,14 +1,15 @@
 import random
 import smtplib
 from email.message import EmailMessage
+from elrahapi.authentication.auth_handler import AuthHandler
 from elrahapi.authentication.authentication_manager import AuthenticationManager
+from elrahapi.authentication.authentication_namespace import OTP_EXPIRE_TIME
 from elrahapi.authentication.authentication_router_provider import (
     AuthenticationRouterProvider,
 )
 from elrahapi.authentication.token import FullTempToken, TempToken, TokenType
 from elrahapi.crud.crud_models import CrudModels
 from elrahapi.database.session_manager import SessionManager
-from elrahapi.elrahsettings.models import ElrahSettings
 from elrahapi.exception.exceptions_utils import raise_custom_http_exception
 from elrahapi.router.route_additional_config import (
     AuthorizationConfig,
@@ -19,7 +20,6 @@ from elrahapi.router.router_namespace import USER_AUTH_CONFIG_ROUTES
 from elrahapi.router.router_routes_name import DefaultRoutesName
 from elrahapi.user.schemas import UserLoginRequestModel
 from elrahapi.utility.types import ElrahSession
-from fastapi.security import HTTPBearer, OAuth2PasswordBearer
 from redis import Redis
 from fastapi import Depends, status
 
@@ -31,31 +31,31 @@ class OTPAuthManager(AuthenticationManager):
         session_manager: SessionManager,
         authentication_models: CrudModels,
         redis: Redis,
-        settings: ElrahSettings,
-        security: OAuth2PasswordBearer | HTTPBearer | None = None,
+        auth_handler: AuthHandler,
     ):
         super().__init__(
-            settings=settings,
             session_manager=session_manager,
             authentication_models=authentication_models,
-            security=security,
+            auth_handler=auth_handler,
         )
         self.redis = redis
 
-        if not self.settings.smtp_email:
+        if not self.auth_handler.settings.smtp_email:
             raise ValueError("Add value to smtp email in your .env !")
         else:
-            self.smtp_email = self.settings.smtp_email
+            self.smtp_email = self.auth_handler.settings.smtp_email
 
-        if not self.settings.smtp_password:
+        if not self.auth_handler.settings.smtp_password:
             raise ValueError("Add value to smtp password in your .env !")
         else:
-            self.smtp_password = self.settings.smtp_password.get_secret_value()
+            self.smtp_password = (
+                self.auth_handler.settings.smtp_password.get_secret_value()
+            )
 
-        if not self.settings.otp_expire_time:
-            raise ValueError("Add value to otp expire time in your .env !")
+        if not self.auth_handler.settings.otp_expire_time:
+            self.otp_expire_time = OTP_EXPIRE_TIME
         else:
-            self.otp_expire_time = self.settings.otp_expire_time
+            self.otp_expire_time = self.auth_handler.settings.otp_expire_time
 
     def generate_otp(self) -> str:
         otp = str(random.randint(100000, 999999))
@@ -65,7 +65,7 @@ class OTPAuthManager(AuthenticationManager):
         return super().get_sub_from_token(token=token)
 
     def validate_token(self, token: str):
-        my_token = super().validate_token(token)
+        my_token = super().auth_handler.validate_token(token)
         sub = None
         if my_token is not None:
             sub = my_token.get("sub")
@@ -90,7 +90,7 @@ class OTPAuthRouterProvider(AuthenticationRouterProvider):
     def __init__(
         self,
         otp_authentication: OTPAuthManager,
-        read_with_relations: bool | None = False,
+        read_with_relations: bool = False,
         roles: list[str] | None = None,
         privileges: list[str] | None = None,
     ):
@@ -145,16 +145,19 @@ class OTPAuthRouterProvider(AuthenticationRouterProvider):
             )
             key = f"otp:{sub}"
             self.otp_authentication.redis.set(
-                key, otp, ex=self.otp_authentication.otp_expire_time
+                key, otp, px=self.otp_authentication.otp_expire_time
             )
-            self.otp_authentication.send_otp_mail(otp=otp, user_email=user.email)
+            user_email = getattr(user, "email")
+            self.otp_authentication.send_otp_mail(otp=otp, user_email=user_email)
             full_temp_token_data = {
                 "sub": str(sub),
-                "email": user.email,
-                "message": "OTP envoyé par email",
+                "email": user_email,
+                "message": "OTP sended by email",
                 "status": "pending_2fa",
             }
             full_temp_token = self.otp_authentication.create_token(
                 data=full_temp_token_data, token_type=TokenType.FULL_TEMP_TOKEN
             )
             return full_temp_token
+
+        return authentication_router
