@@ -23,9 +23,11 @@ class TempToken(BaseModel):
     token_type: str
 
 
-class FullTempToken(TempToken):
+class FullTempToken(BaseModel):
+    full_temp_token: str
     status: str
     message: str
+    token_type: str
 
 
 class TokenType(Enum):

@@ -21,7 +21,7 @@ from elrahapi.router.router_namespace import (
 )
 from enum import Enum
 from elrahapi.utility.schemas import CountModel
-from elrahapi.utility.types import ElrahSession, RelationsClass
+from elrahapi.utility.types import ElrahSession
 from elrahapi.utility.utils import get_filters
 
 from fastapi import APIRouter, Depends, Request, status

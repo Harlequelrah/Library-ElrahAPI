@@ -103,7 +103,7 @@ class CrudForgery:
         self, session: ElrahSession, conditions: list
     ) -> int:
         filtres: list = [c for c in conditions]
-
+        date_created = getattr(self.SQLAlchemyModel, "date_created")
         filtres.append(func.date(date_created) == func.current_date())
         stmt = select(func.count()).select_from(self.SQLAlchemyModel).where(*filtres)
         result: int = await exec_stmt(
@@ -183,7 +183,7 @@ class CrudForgery:
         self,
         filters: dict[str, Any],
         session: ElrahSession,
-        skip: int |None = 0,
+        skip: int | None = 0,
         limit: int | None = None,
     ):
         try:

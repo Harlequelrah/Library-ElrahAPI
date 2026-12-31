@@ -5,7 +5,6 @@ from starlette.responses import StreamingResponse
 from elrahapi.authentication.authentication_manager import AuthenticationManager
 from elrahapi.database.session_manager import SessionManager
 from elrahapi.exception.custom_http_exception import CustomHttpException
-from elrahapi.utility.types import ElrahSessionManager
 from elrahapi.websocket.connection_manager import ConnectionManager
 from fastapi.responses import JSONResponse
 from starlette.responses import Response

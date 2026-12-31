@@ -1,5 +1,6 @@
 from typing import TypeAlias
-from elrahapi.database.session_manager import SyncSessionManager, AsyncSessionManager
+
+# from elrahapi.database.session_manager import SyncSessionManager, AsyncSessionManager
 from elrahapi.authentication.token import (
     AccessToken,
     FullTempToken,
@@ -22,7 +23,7 @@ ElrahSession: TypeAlias = Session | AsyncSession
 elrah_session_maker: TypeAlias = (
     sessionmaker[Session] | async_sessionmaker[AsyncSession]
 )
-ElrahSessionManager: TypeAlias = SyncSessionManager | AsyncSessionManager
+# ElrahSessionManager: TypeAlias = SyncSessionManager | AsyncSessionManager
 ElrahToken: TypeAlias = AccessToken | RefreshToken | FullTempToken | TempToken | Token
 # RelationsClass: TypeAlias = (
 #     ManyToManyClassRelationship

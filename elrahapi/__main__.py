@@ -43,9 +43,7 @@ def update_env_with_secret_and_algorithm(env_file: str, algorithm: str = "HS256"
         replace_line(env_file, algorithm_line, f"ALGORITHM = {algo}\n")
 
 
-def generate_secret_key(
-    env_src_path: str | None = None, algorithm: str = "HS256"
-) -> str:
+def generate_secret_key(env_src_path: str | None = None, algorithm: str = "HS256"):
     if env_src_path is None:
         project_folder = os.getcwd()
         env_src_path = os.path.join(project_folder, ".env")
@@ -137,11 +135,11 @@ def copy_subs_dir(project_name: str, params: list[str], update=False):
         print("The source folder 'settings' was not found.")
 
 
-def startproject(project_name, params: list[str]):
+def startproject(project_name: str, params: list[str]):
     current_dir = os.getcwd()
     paths = get_paths(project_name=project_name)
     project_path = paths["project_path"]
-    os.makedirs(project_path, exist_ok=True)
+    os.makedirs(project_path, exist_ok=False)
     apps_dir = os.path.join(project_path, "app")
 
     os.makedirs(apps_dir, exist_ok=True)
@@ -228,18 +226,22 @@ def create_seed(seed_name):
 
 def startapp(app_name):
     apps_dir_folder = get_apps_dir()
-    app_path = os.path.join(apps_dir_folder, app_name)
-    os.makedirs(app_path, exist_ok=True)
+    if apps_dir_folder and not os.path.exists(os.path.join(apps_dir_folder, app_name)):
+        app_path = os.path.join(apps_dir_folder, app_name)
+        os.makedirs(app_path, exist_ok=True)
+        script_dir = os.path.dirname(os.path.realpath(__file__))
+        sqlapp_path = os.path.join(script_dir, "sqlapp")
 
-    script_dir = os.path.dirname(os.path.realpath(__file__))
-    sqlapp_path = os.path.join(script_dir, "sqlapp")
-
-    if os.path.exists(sqlapp_path):
-        shutil.copytree(sqlapp_path, app_path, dirs_exist_ok=True)
-        print(Fore.CYAN + f"The application {app_name} has been created successfully.")
-        clear_app(app_name, app_path)
+        if os.path.exists(sqlapp_path):
+            shutil.copytree(sqlapp_path, app_path, dirs_exist_ok=True)
+            print(
+                Fore.CYAN + f"The application {app_name} has been created successfully."
+            )
+            clear_app(app_name, app_path)
+        else:
+            print("The 'sqlapp' folder was not found.")
     else:
-        print("The 'sqlapp' folder was not found.")
+        print(Fore.RED + "check if apps directory exists and the app doesn't")
 
 
 def get_project_name():
@@ -310,25 +312,30 @@ def get_seeders_log_file():
 
 def run_seed(seed_name, action: bool):
     seeders_dir = get_seeders_dir()
-    seeder_path = os.path.join(seeders_dir, f"{seed_name}_seed.py")
-    if not os.path.exists(seeder_path):
-        print(Fore.RED + Style.BRIGHT + f"seeder {seed_name} file not found")
-        return
-    env = set_python_path()
-    subprocess.run(
-        [
-            sys.executable,
-            seeder_path,
-            "up" if action else "down",
-        ],
-        env=env,
-    )
+    if seeders_dir:
+        seeder_path = os.path.join(seeders_dir, f"{seed_name}_seed.py")
+        if not os.path.exists(seeder_path):
+            print(Fore.RED + Style.BRIGHT + f"seeder {seed_name} file not found")
+            return
+        env = set_python_path()
+        subprocess.run(
+            [
+                sys.executable,
+                seeder_path,
+                "up" if action else "down",
+            ],
+            env=env,
+        )
+    else:
+        print(Fore.RED + "seeders directory doesn't exist")
 
 
-def run_seed_manager(action: str):
+def run_seed_manager(action: bool):
     try:
         seeders_dir = get_seeders_dir()
-        seeder_path = os.path.join(seeders_dir, "seed_manager_seed.py")
+        seeders_path = None
+        if seeders_dir:
+            seeder_path = os.path.join(seeders_dir, "seed_manager_seed.py")
         if not os.path.exists(seeder_path):
             print(Fore.RED + Style.BRIGHT + f"seeder seed_manager_seed file not found")
             return
@@ -347,7 +354,11 @@ def run_seed_manager(action: str):
 
 def set_python_path():
     env = os.environ.copy()
-    path = os.pathsep.join([os.getcwd(), get_apps_dir(), get_settings_dir()])
+    k = [os.getcwd()]
+    for s in [get_apps_dir(), get_settings_dir()]:
+        if s:
+            k.append(s)
+    path = os.pathsep.join(k)
     env["PYTHONPATH"] = path
     return env
 
@@ -355,11 +366,14 @@ def set_python_path():
 def create_tables():
     try:
         apps_dir = get_apps_dir()
-        models_metadata_path = os.path.join(
-            apps_dir, "settings/database/models_metadata.py"
-        )
-        env = set_python_path()
-        subprocess.run([sys.executable, models_metadata_path], env=env)
+        if apps_dir:
+            models_metadata_path = os.path.join(
+                apps_dir, "settings/database/models_metadata.py"
+            )
+            env = set_python_path()
+            subprocess.run([sys.executable, models_metadata_path], env=env)
+        else:
+            print(Fore.RED + Style.BRIGHT + "apps dirs not found")
     except Exception as e:
         print(Fore.RED + Style.BRIGHT + f"Error creating tables: {e}")
 
@@ -399,9 +413,44 @@ def get_project_params(args: list, update=False):
     return params
 
 
+def print_help():
+    print(Fore.CYAN + "elrahapi")
+    print(Fore.CYAN + "Usage: elrahapi <commande> <name> <action_name>" + "\n")
+
+    commands = {
+        "run": "run the server",
+        "startapp": "create a app folder",
+        "startproject": "create the project folder",
+        "updateproject": "update the project with options",
+        "create_seed": "create a seeder",
+        "run_seed": "run a seeder",
+        "run_seed_manager": "run the seed manager",
+        "create_tables": "create tables",
+        "generate_secret_key": "generate secret key in .env",
+    }
+    options = {
+        "--help": "show this message",
+        "--auth": "add authentication",
+        "--tests": "add tests",
+        "--logger": "add logger",
+        "--seeders": "add seeds",
+        "--up": "run a seed command",
+        "--down": "rollback a seed command",
+    }
+    print(Fore.LIGHTMAGENTA_EX + "Commands : " + "\n")
+    for c, d in commands.items():
+        print(Fore.CYAN + c + "  :  " + Fore.MAGENTA + d + "\n")
+
+    print("\n")
+
+    print(Fore.LIGHTMAGENTA_EX + "options : " + "\n")
+    for c, d in options.items():
+        print(Fore.CYAN + c + "  :  " + Fore.MAGENTA + d + "\n")
+
+
 def main():
     if len(sys.argv) < 2:
-        print("Usage: elrahapi <commande> <name> [<action>]")
+        print("Usage: elrahapi <commande> <name> <action_name>]")
         sys.exit(1)
     command = sys.argv[1]
     name: str | None = None
@@ -412,11 +461,16 @@ def main():
         action_name = sys.argv[3]
     if command == "run":
         run()
+    elif command == "--help":
+        print_help()
     elif command == "startapp" and name:
         startapp(name)
     elif command == "startproject" and name:
         params = get_project_params(sys.argv)
-        startproject(project_name=name, params=params)
+        try:
+            startproject(project_name=name, params=params)
+        except:
+            print(Fore.RED + "project already exists")
     elif command == "updateproject":
         params = get_project_params(sys.argv, update=True)
         if len(params) == 0:
@@ -434,12 +488,12 @@ def main():
                 )
     elif command == "create_seed" and name:
         create_seed(name)
-    elif command == "run_seed" and name:
-        action = True if action_name == "up" else False
-        run_seed(seed_name=name, action=action)
+    elif command == "run_seed" :
+        seed_action = False if action_name and action_name.lower() == "down" else True
+        run_seed(seed_name=name, action=seed_action)
     elif command == "run_seed_manager":
-        action = action_name or "up"
-        run_seed_manager(action=action)
+        seed_action = False if name and name.lower() == "down" else True
+        run_seed_manager(action=seed_action)
     elif command == "create_tables":
         create_tables()
     elif command == "generate_secret_key":

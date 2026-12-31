@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from elrahapi.authentication.auth_handler import AuthHandler
@@ -113,11 +113,11 @@ class AuthenticationManager:
     ) -> dict:
         to_encode = data.copy()
         if expires_delta:
-            expire = datetime.now() + expires_delta
+            expire = datetime.now(timezone.utc) + expires_delta
         else:
             milliseconds: int = self.get_token_duration(token_type=token_type)
-            expire = datetime.now() + timedelta(milliseconds=milliseconds)
-        iat = datetime.now()
+            expire = datetime.now(timezone.utc) + timedelta(milliseconds=milliseconds)
+        iat = datetime.now(timezone.utc)
         to_encode.update({"exp": expire, "iat": iat})
         if self.__auth_handler.settings.issuer:
             to_encode.update({"iss": self.__auth_handler.settings.issuer})
@@ -125,7 +125,7 @@ class AuthenticationManager:
             to_encode.update({"aud": self.__auth_handler.settings.audience})
         encode_jwt = self.__auth_handler.jwt_encode(to_encode=to_encode)
         token_dict = {token_type.value: encode_jwt, "token_type": "bearer"}
-        if TokenType.FULL_TEMP_TOKEN:
+        if token_type == TokenType.FULL_TEMP_TOKEN:
             token_dict["message"] = data["message"]
             token_dict["status"] = data["status"]
         return token_dict
